@@ -4,6 +4,7 @@
   "private": true,
   "description": "Leprosy early-warning screening from the face, eyes and simple questions. Runs on the device and learns from confirmed scans.",
   "type": "module",
+  "author": "Soumyadeep Ghosh (https://github.com/soumyadeeeepp)",
   "license": "MIT",
   "scripts": {
     "test": "node --test tests/*.test.mjs",

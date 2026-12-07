@@ -673,6 +673,12 @@ export function renderAbout(root) {
   root.innerHTML = `
     <h2>${t('ab_title')}</h2>
     <p>${t('ab_what')}</p>
+    <div class="card creator">
+      <h3>${t('ab_creator')}</h3>
+      <p class="creator-name">${t('author_name')}</p>
+      <p class="small">${t('ab_creator_text')}</p>
+      <p class="links"><a class="btn small" href="https://github.com/soumyadeeeepp" target="_blank" rel="noopener">GitHub</a> <a class="btn small" href="https://www.linkedin.com/in/soumyadeep-ghosh-209221429" target="_blank" rel="noopener">LinkedIn</a></p>
+    </div>
     <div class="card">
       <h3>${t('ab_how')}</h3>
       <ol class="flow">${[1, 2, 3, 4, 5].map((i) => `<li>${t(`ab_step${i}`)}</li>`).join('')}</ol>
@@ -691,5 +697,5 @@ export function renderAbout(root) {
       <ul>${[1, 2, 3].map((i) => `<li>${t(`ab_limit${i}`)}</li>`).join('')}</ul>
     </div>
     <p class="note warn small">${t('disclaimer_short')}</p>
-    <p class="muted small center">SparshScan v${APP_VERSION}</p>`;
+    <p class="muted small center">SparshScan v${APP_VERSION} · ${t('credit_made_by', { name: t('author_name') })}</p>`;
 }

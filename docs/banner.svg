@@ -38,4 +38,5 @@
   <text x="72" y="176" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="27" font-weight="600" fill="#ccfbf1">Leprosy early warning from the face, eyes and a few questions</text>
   <text x="72" y="218" font-family="Nirmala UI, Noto Sans Devanagari, Mangal, sans-serif" font-size="25" fill="#99f6e4">चेहरे और आँखों से कुष्ठ रोग की शुरुआती चेतावनी</text>
   <text x="72" y="262" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="18" fill="#99f6e4" letter-spacing="1">ON-DEVICE · ENGLISH + हिंदी · LEARNS ONLY FROM CONFIRMED RESULTS</text>
+  <text x="995" y="278" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="19" font-weight="600" fill="#ccfbf1">by Soumyadeep Ghosh · with Claude</text>
 </svg>
