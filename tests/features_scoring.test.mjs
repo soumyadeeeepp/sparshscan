@@ -83,13 +83,45 @@ test('weak smile effort -> asymmetry not computed (avoids false alarm)', () => {
   assert.equal(f.smileAsym, null);
 });
 
-test('eyebrow shaping disables the eyebrow check', () => {
-  const f = { browOI_R: 0.2, browOI_L: 0.9, browRefOk: true };
-  assert.equal(detectSigns(f, DEFAULT_THRESHOLDS, {}).madarosis.flag, true);
-  const s = detectSigns(f, DEFAULT_THRESHOLDS, { eyebrowShaping: 'yes' });
-  assert.equal(s.madarosis.flag, false);
-  assert.equal(s.madarosis.skipped, 'shaping');
-  assert.equal(detectSigns({ ...f, browRefOk: false }, DEFAULT_THRESHOLDS, {}).madarosis.skipped, 'reference');
+test('eyebrow loss comes from the question, never from the camera alone', () => {
+  // healthy faces in the MEEI set read as low as 0.00-0.26 here, so thin-looking
+  // eyebrows on camera must not raise a flag
+  const f = { browOI_R: 0.05, browOI_L: 0.1, browRefOk: true };
+  assert.equal(detectSigns(f, DEFAULT_THRESHOLDS, {}).madarosis.flag, false);
+  assert.equal(ruleScore(detectSigns(f, DEFAULT_THRESHOLDS, {}), {}).level, 'low');
+  const s = detectSigns(f, DEFAULT_THRESHOLDS, { eyebrowLoss: 'yes' });
+  assert.equal(s.madarosis.flag, true);
+  const r = ruleScore(s, { eyebrowLoss: 'yes' });
+  assert.ok(r.findings.some((x) => x.key === 'f_eyebrow_loss' && x.points === 3));
+  assert.equal(r.level, 'medium');
+});
+
+test('eye closure rule matches the real-face (MEEI) calibration', () => {
+  const T = DEFAULT_THRESHOLDS;
+  // closed eyes with a bright eyelid that reads as eye-white: not flagged
+  assert.equal(detectSigns({ closeGentleWorst: 0.12, closeGentleAsym: 0.03, blinkScoreMin: 0.66, scleraWorst: 1.78 }, T).lagophthalmos.flag, false);
+  // one eye stays open (difference between the eyes)
+  assert.equal(detectSigns({ closeGentleWorst: 0.26, closeGentleAsym: 0.18, closeGentleWorstSide: 'L', blinkScoreMin: 0.5 }, T).lagophthalmos.flag, true);
+  // both eyes stay open
+  assert.equal(detectSigns({ closeGentleWorst: 0.4, closeGentleAsym: 0.05, blinkScoreMin: 0.5 }, T).lagophthalmos.flag, true);
+  // low AI closed-eye score only counts if the eye is also somewhat open
+  assert.equal(detectSigns({ closeGentleWorst: 0.1, closeGentleAsym: 0.02, blinkScoreMin: 0.3 }, T).lagophthalmos.flag, false);
+  assert.equal(detectSigns({ closeGentleWorst: 0.25, closeGentleAsym: 0.1, blinkScoreMin: 0.3 }, T).lagophthalmos.flag, true);
+});
+
+test('facial weakness needs smile and eyebrow weak on the same side, or one very uneven', () => {
+  const T = DEFAULT_THRESHOLDS;
+  // healthy outliers from the MEEI set: one movement uneven on its own
+  assert.equal(detectSigns({ smileAsym: 0.58, browAsym: 0.15, smileWeakSide: 'L', browWeakSide: 'L' }, T).facialWeakness.flag, false);
+  assert.equal(detectSigns({ smileAsym: 0.0, browAsym: 0.57, smileWeakSide: 'R', browWeakSide: 'L' }, T).facialWeakness.flag, false);
+  // palsy: both weaker on the same side
+  const s = detectSigns({ smileAsym: 0.45, browAsym: 0.46, smileWeakSide: 'L', browWeakSide: 'L' }, T).facialWeakness;
+  assert.equal(s.flag, true);
+  assert.equal(s.side, 'L');
+  // different sides: not a facial nerve pattern
+  assert.equal(detectSigns({ smileAsym: 0.4, browAsym: 0.4, smileWeakSide: 'L', browWeakSide: 'R' }, T).facialWeakness.flag, false);
+  // one very uneven movement
+  assert.equal(detectSigns({ smileAsym: 0.8, browAsym: 0.05, smileWeakSide: 'R', browWeakSide: 'L' }, T).facialWeakness.flag, true);
 });
 
 test('WHO cardinal signs force HIGH', () => {

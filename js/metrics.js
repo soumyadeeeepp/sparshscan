@@ -288,17 +288,20 @@ export function frameQuality(P, W, H, skin, Q) {
   if (Math.abs(pose.yaw) > Q.maxYaw) issues.push('turn');
   const xs = [P[FACE_EDGE.R].x, P[FACE_EDGE.L].x];
   if (Math.min(...xs) < 0 || Math.max(...xs) > W) issues.push('offFrame');
-  let lightIssue = null;
+  // Light problems only switch off the pixel-based measures (eyebrows, sclera);
+  // landmark geometry stays usable unless it is far too dark.
+  const light = [];
   if (skin) {
-    if (skin.lum < Q.minLum) issues.push('dark');
-    if (skin.lum > Q.maxLum) issues.push('bright');
-    if (skin.balance < Q.minLightBalance) lightIssue = 'uneven';
+    if (Q.hardMinLum != null && skin.lum < Q.hardMinLum) issues.push('dark');
+    else if (skin.lum < Q.minLum) light.push('dark');
+    if (skin.lum > Q.maxLum) light.push('bright');
+    if (skin.balance < Q.minLightBalance) light.push('uneven');
   }
   return {
     ok: issues.length === 0,
-    // pixel-based measures (eyebrows, sclera) also need even lighting
-    pixelOk: issues.length === 0 && !lightIssue,
-    issues: lightIssue ? [...issues, lightIssue] : issues,
+    pixelOk: issues.length === 0 && light.length === 0,
+    issues: [...issues, ...light],
+    lightIssue: light[0] || null,
     iodFrac,
     rollDeg: pose.rollDeg,
     yaw: pose.yaw,

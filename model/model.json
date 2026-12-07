@@ -1,33 +1,33 @@
 {
   "format": "sparshscan-model",
   "version": 1,
-  "appVersion": "1.0.0",
-  "createdAt": "2026-12-07T05:22:00.692Z",
+  "appVersion": "1.1.0",
+  "createdAt": "2026-12-07T17:09:48.727Z",
   "source": "default",
   "thresholds": {
     "closeGentleWorst": {
-      "value": 0.55,
+      "value": 0.35,
       "dir": "above",
       "scale": 0.15,
       "sign": "lagophthalmos",
       "learned": null
     },
     "closeGentleAsym": {
-      "value": 0.22,
+      "value": 0.15,
       "dir": "above",
       "scale": 0.1,
       "sign": "lagophthalmos",
       "learned": null
     },
     "scleraWorst": {
-      "value": 0.08,
+      "value": 2,
       "dir": "above",
-      "scale": 0.08,
+      "scale": 0.5,
       "sign": "lagophthalmos",
       "learned": null
     },
     "blinkScoreMin": {
-      "value": 0.35,
+      "value": 0.4,
       "dir": "below",
       "scale": 0.15,
       "sign": "lagophthalmos",
@@ -41,14 +41,14 @@
       "learned": null
     },
     "smileAsym": {
-      "value": 0.35,
+      "value": 0.25,
       "dir": "above",
       "scale": 0.15,
       "sign": "facialWeakness",
       "learned": null
     },
     "browAsym": {
-      "value": 0.45,
+      "value": 0.25,
       "dir": "above",
       "scale": 0.15,
       "sign": "facialWeakness",
@@ -64,25 +64,25 @@
   },
   "norm": {
     "closeGentleWorst": {
-      "value": 0.55,
+      "value": 0.35,
       "dir": "above",
       "scale": 0.15,
       "sign": "lagophthalmos"
     },
     "closeGentleAsym": {
-      "value": 0.22,
+      "value": 0.15,
       "dir": "above",
       "scale": 0.1,
       "sign": "lagophthalmos"
     },
     "scleraWorst": {
-      "value": 0.08,
+      "value": 2,
       "dir": "above",
-      "scale": 0.08,
+      "scale": 0.5,
       "sign": "lagophthalmos"
     },
     "blinkScoreMin": {
-      "value": 0.35,
+      "value": 0.4,
       "dir": "below",
       "scale": 0.15,
       "sign": "lagophthalmos"
@@ -94,13 +94,13 @@
       "sign": "lagophthalmos"
     },
     "smileAsym": {
-      "value": 0.35,
+      "value": 0.25,
       "dir": "above",
       "scale": 0.15,
       "sign": "facialWeakness"
     },
     "browAsym": {
-      "value": 0.45,
+      "value": 0.25,
       "dir": "above",
       "scale": 0.15,
       "sign": "facialWeakness"
@@ -136,12 +136,12 @@
     "weights": [
       0.5,
       0.4,
-      0.4,
+      0,
       0.3,
       0.3,
       0.5,
       0.4,
-      0.35,
+      0,
       3.3000000000000003,
       1.6500000000000001,
       1.1,

@@ -128,7 +128,9 @@ def main():
             ('healthy', {}, {}, []),
             ('lagophthalmos', {'gentle': 'lago_gentle.png', 'tight': 'lago_tight.png'}, {}, ['Eye not closing fully']),
             ('palsy', {'brows': 'palsy_brows.png', 'smile': 'palsy_smile.png'}, {}, ['Weaker facial movement on one side (left side)']),
-            ('madarosis', {'baseline': 'madarosis_open.png'}, {}, ['outer eyebrows on both sides']),
+            ('madarosis', {'baseline': 'madarosis_open.png'}, {'eyebrowLoss': 'yes'}, ['Outer eyebrows thinning or falling out']),
+            # thin-looking eyebrows on camera alone must not raise a flag (MEEI: healthy faces read as thin too)
+            ('thinbrows', {'baseline': 'madarosis_open.png'}, {}, []),
         ]
         for i, (name, faces, answers, expect) in enumerate(scenarios):
             start_screening(page, f'T{i + 1:02d}')
@@ -147,6 +149,8 @@ def main():
                 assert any(e in x for x in f), f'{name}: expected finding "{e}", got {f}; features {results[name]["features"]}'
             if name in ('lagophthalmos', 'palsy', 'madarosis'):
                 assert level == 'medium', f'{name}: expected medium, got {level}'
+            if name == 'thinbrows':
+                assert level == 'low', f'thin brows on camera alone got {level}: {f}'
             if name == 'healthy':
                 assert level == 'low', f'healthy got {level}: {f}'
                 page.click('#result details summary')
@@ -168,7 +172,7 @@ def main():
         # photo mode (used inside Claude artifacts and when the camera cannot open)
         start_screening(page, 'PH1')
         page.click('[data-action="photo-mode"]')
-        photos = {'baseline': 'open.png', 'gentle': 'lago_gentle.png', 'tight': 'lago_tight.png', 'brows': 'brows.png', 'smile': 'palsy_smile.png'}
+        photos = {'baseline': 'open.png', 'gentle': 'lago_gentle.png', 'tight': 'lago_tight.png', 'brows': 'palsy_brows.png', 'smile': 'palsy_smile.png'}
         for k, (step, img) in enumerate(photos.items()):
             page.wait_for_selector(f'#scan .instruction[data-step="{step}"]', timeout=30000)
             page.set_input_files('#photo-input', os.path.join(ROOT, 'tests', 'assets', img))
@@ -196,7 +200,7 @@ def main():
 
         # history + learning with injected confirmed scans (numbers only)
         page.click('#nav [data-view="history"]')
-        assert page.locator('#history .rec').count() == 6, 'expected 6 saved scans'
+        assert page.locator('#history .rec').count() == 7, 'expected 7 saved scans'
         page.evaluate("""() => {
           const recs = JSON.parse(localStorage.getItem('sparshscan.records.v1'));
           let s = 7; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -262,7 +266,7 @@ def main():
         page.wait_for_function("() => /checks pass/.test(document.querySelector('#lab-summary')?.textContent || '')", timeout=30000)
         summary = page.inner_text('#lab-summary')
         fails = [c.inner_text().split('\n')[0] for c in page.locator('#lab .lab-card.bad').all()]
-        assert summary.startswith('12 of 12'), f'failure lab: {summary} {fails}'
+        assert summary.startswith('13 of 13'), f'failure lab: {summary} {fails}'
         results['failure_lab'] = summary
         page.set_viewport_size({'width': 1100, 'height': 900})
         shot(page, '12-failure-lab')

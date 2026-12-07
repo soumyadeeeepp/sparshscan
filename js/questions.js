@@ -18,9 +18,9 @@ export const QUESTIONS = [
   { id: 'nerveThick', options: ['yes', 'no', 'untested'], optionKey: (o) => (o === 'untested' ? 'opt_nerve_untested' : `opt_${o}`) },
   { id: 'nodules', options: YN },
   { id: 'nasal', options: YN },
+  { id: 'eyebrowLoss', options: YNU },
   { id: 'eyeSymptoms', options: YN },
   { id: 'contact', options: YNU },
-  { id: 'eyebrowShaping', options: YN },
   { id: 'priorFacialPalsy', options: YN },
   { id: 'previouslyTreated', options: YN },
 ];

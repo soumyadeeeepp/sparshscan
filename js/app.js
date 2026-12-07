@@ -562,7 +562,7 @@ async function handlePhoto(file) {
     }
   }
   ph.results[step.id] = summary;
-  photoMessage(frame.quality.pixelOk ? t('photo_ok') : `${t('photo_ok')} ${t('q_uneven')}`, frame.quality.pixelOk ? 'good' : 'warn');
+  photoMessage(frame.quality.pixelOk ? t('photo_ok') : `${t('photo_ok')} ${t(`q_${frame.quality.lightIssue || 'uneven'}`)}`, frame.quality.pixelOk ? 'good' : 'warn');
   await sleep(900);
   ph.i++;
   ph.tries = 0;

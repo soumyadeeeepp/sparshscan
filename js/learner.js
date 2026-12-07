@@ -55,12 +55,12 @@ export const MODEL_FEATURES = [...FACE_FEATURES, ...ANSWER_FEATURES];
 const FACE_PRIOR_W = {
   closeGentleWorst: 0.5,
   closeGentleAsym: 0.4,
-  scleraWorst: 0.4,
+  scleraWorst: 0, // unreliable on real skin (MEEI); learned only from confirmed data
   blinkScoreMin: 0.3,
   closeTightWorst: 0.3,
   smileAsym: 0.5,
   browAsym: 0.4,
-  browOIMin: 0.35,
+  browOIMin: 0, // unreliable on real skin (MEEI); learned only from confirmed data
 };
 const ANSWER_POINTS = {
   q_patchNoSensation: 6, // cardinal sign

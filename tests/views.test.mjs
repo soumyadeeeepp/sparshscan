@@ -12,7 +12,7 @@ const SET = { kavita: 'healthy', ramesh: 'lago', salma: 'palsy', bhola: 'madaros
 
 test('every Failure Lab check passes', async () => {
   const cases = labCases(PRE, { inArtifact: () => false, headOk: async () => true });
-  assert.equal(cases.length, 12);
+  assert.equal(cases.length, 13);
   for (const c of cases) {
     const r = await c.run();
     assert.ok(r.pass, `${c.id}: ${r.text}`);

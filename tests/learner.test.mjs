@@ -92,9 +92,11 @@ test('thresholds: no data -> unchanged; healthy data -> moves gradually', () => 
   const t = calibrateThresholds(many, DEFAULT_THRESHOLDS);
   const L = t.closeGentleWorst.learned;
   assert.equal(L.method, 'healthy-range');
-  // healthy 95th percentile ~0.38, start 0.55 -> learned value between them, closer to data with 40 scans
-  assert.ok(t.closeGentleWorst.value < 0.55 && t.closeGentleWorst.value > L.dataValue);
-  assert.ok(Math.abs(t.closeGentleWorst.value - L.dataValue) < Math.abs(0.55 - t.closeGentleWorst.value));
+  // learned value lies between the starting value and what the data says, closer to the data with 40 scans
+  const S = DEFAULT_THRESHOLDS.closeGentleWorst.value;
+  const v = t.closeGentleWorst.value;
+  assert.ok(v >= Math.min(S, L.dataValue) && v <= Math.max(S, L.dataValue));
+  assert.ok(Math.abs(v - L.dataValue) < Math.abs(S - v));
 });
 
 test('thresholds use best split when patients with the sign exist', () => {

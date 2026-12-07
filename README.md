@@ -7,8 +7,8 @@
   <img alt="Works offline" src="https://img.shields.io/badge/works-offline-0f766e">
   <img alt="English and Hindi" src="https://img.shields.io/badge/language-English%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80-0f766e">
   <img alt="MediaPipe Face Landmarker" src="https://img.shields.io/badge/face%20model-MediaPipe%20Face%20Landmarker-4285F4">
-  <img alt="45 unit tests" src="https://img.shields.io/badge/unit%20tests-45%20passing-2ea043">
-  <img alt="Failure Lab 12 of 12" src="https://img.shields.io/badge/Failure%20Lab-12%2F12%20checks-2ea043">
+  <img alt="47 unit tests" src="https://img.shields.io/badge/unit%20tests-47%20passing-2ea043">
+  <img alt="Failure Lab 13 of 13" src="https://img.shields.io/badge/Failure%20Lab-13%2F13%20checks-2ea043">
   <img alt="No install" src="https://img.shields.io/badge/install-none%20(static%20web%20app)-555">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-555">
 </p>
@@ -27,15 +27,15 @@ Existing leprosy AI tools look only at **skin patches**. SparshScan also checks 
 
 | Sign | What the camera does |
 |---|---|
-| **Eye not closing fully** (lagophthalmos) | Asks the person to close their eyes gently, then tightly, and checks whether the **white of the eye is still visible**, plus eyelid geometry and an AI "eye closed" score |
-| **Weakness on one side of the face** (facial nerve) | Compares left vs right movement during a smile and an eyebrow raise |
-| **Loss of the outer eyebrows** (madarosis) | Measures hair density in the outer third of each eyebrow compared with the inner third |
+| **Eye not closing fully** (lagophthalmos) | Asks the person to close their eyes gently, then tightly, and measures how far each eyelid stays open, the difference between the two eyes, and an AI "eye closed" score |
+| **Weakness on one side of the face** (facial nerve) | Compares left vs right movement during a smile and an eyebrow raise; both must be weaker on the same side, or one very uneven |
+| **Loss of the outer eyebrows** (madarosis) | Asked as a question (thinning on its own, not from shaping). The camera reading of eyebrow density is shown but not scored: it could not tell healthy eyebrows apart (see *Accuracy on real faces*) |
 
 **Two ways to scan:**
 * **Live video** (best): a 40-second guided scan with voice instructions. Works on GitHub Pages or `localhost`.
 * **5 photos**: one photo per step, taken by a helper or as a selfie. Works anywhere a live camera is blocked, including when the app runs as a Claude artifact page. Photos are analysed in memory and never stored.
 
-It then asks guided questions built around the **WHO cardinal signs**, including a cotton-wisp **touch test** on skin patches. It also asks about things that cause false alarms (threaded eyebrows, past Bell's palsy) and gives a **Low / Medium / High** result with clear next steps in **English or Hindi**, with voice instructions.
+It then asks guided questions built around the **WHO cardinal signs**, including a cotton-wisp **touch test** on skin patches. It also asks about things that cause false alarms (past Bell's palsy) and gives a **Low / Medium / High** result with clear next steps in **English or Hindi**, with voice instructions.
 
 ### It learns from every confirmed scan
 * Each scan is stored **on the device as numbers only**. No photo or video is ever saved or sent.
@@ -50,14 +50,14 @@ It then asks guided questions built around the **WHO cardinal signs**, including
 |---|---|
 | **Screen** | The real screening: consent, a 40-second guided face scan (or 5 photos), questions, then Low / Medium / High with a next step, an owner and a deadline |
 | **Demo patients** | Four fictional people with synthetic faces. Press *Run the scan* and the real pipeline measures each face live, then **Behind the scan** shows every measurement against its limit, every rule that fired with its points, the learned model, the decision, the referral and an audit trail |
-| **Failure Lab** | 12 things that go wrong in the field (threaded eyebrows, old Bell's palsy, a shy smile, side light, no camera, no internet, a model that says "fine"…). Each card runs a live check against the real code |
+| **Failure Lab** | 13 things that go wrong in the field (thin eyebrows, bright eyelids, old Bell's palsy, a shy smile, side light, no camera, no internet, a model that says "fine"…). Each card runs a live check against the real code |
 | **Learning Lab** | Add simulated healthy people, confirmed patients and unconfirmed scans, and watch the limits move and the honest (leave-one-out) accuracy change. Unconfirmed scans are ignored |
 | **Follow-ups** | Every real Medium or High result, with its deadline, overdue count and "mark visited" |
 | **History** | Saved scans (numbers only), confirmed results, accuracy, export and import |
 | **About** | How it works, design pillars (privacy, access, offline, human oversight, honest learning, safety) and limitations |
 
 <p align="center"><img src="docs/screenshots/web-home.png" alt="Home screen" width="49%"> <img src="docs/screenshots/web-demo.png" alt="Demo patients" width="49%"></p>
-<p align="center"><img src="docs/screenshots/web-behind-the-scan.png" alt="Behind the scan: measurements, rules, decision, owner and deadline" width="49%"> <img src="docs/screenshots/web-failure-lab.png" alt="Failure Lab: 12 of 12 checks pass" width="49%"></p>
+<p align="center"><img src="docs/screenshots/web-behind-the-scan.png" alt="Behind the scan: measurements, rules, decision, owner and deadline" width="49%"> <img src="docs/screenshots/web-failure-lab.png" alt="Failure Lab: 13 of 13 checks pass" width="49%"></p>
 <p align="center"><img src="docs/screenshots/web-learning-lab.png" alt="Learning Lab" width="60%"></p>
 
 All faces in the screenshots are synthetic, rendered from MediaPipe's canonical 3D face model. They are not real people.
@@ -128,7 +128,7 @@ Every phone that opens the app then starts from the improved model.
 ## Tests
 
 ```bash
-npm test                         # 45 unit tests (Node 18+, no dependencies)
+npm test                         # 47 unit tests (Node 18+, no dependencies)
 pip install playwright && python -m playwright install chromium
 python tests/synthetic/make_assets.py   # creates the synthetic test faces
 python tests/e2e_browser.py      # full browser test with the real MediaPipe model
@@ -154,6 +154,7 @@ js/config.js                starting thresholds and settings
 model/model.json            shared starting model (numbers only)
 tools/train_model.mjs       train the shared model from data exports
 tools/brazil_dataset_summary.py   summarise the public Brazilian clinical dataset
+tools/meei/                 download, measure and score the MEEI facial palsy photos (accuracy table above)
 docs/                       testing protocol, data sources, banner, screenshots
 demo/                       synthetic demo faces + measurements recorded with the same model
 tools/fetch_vendor.sh       optional: download MediaPipe for offline use
@@ -163,15 +164,31 @@ vendor/, models/            (after fetch_vendor.sh) MediaPipe Tasks Vision 1.2.3
 tests/                      unit tests, browser test, synthetic faces
 ```
 
+## Accuracy on real faces (v1.1)
+
+There is no public face dataset of leprosy patients, so the face checks were tuned on the closest public data: the **MEEI Facial Palsy Photo and Video Standard Set** (Greene et al., *Laryngoscope* 2020), 60 people photographed doing the same movements SparshScan asks for: 10 healthy and 50 with facial nerve palsy (the same nerve leprosy damages in the face). Every photo was run through SparshScan's own code at phone-camera size, and gentle eye closure was graded by eye for every person.
+
+| On the 60 MEEI faces | v1.0 (before) | v1.1 (now) |
+|---|---|---|
+| Healthy people flagged Medium/High | **6 / 10** | **0 / 10** |
+| Eyes that do not close, detected | 12 / 15 | **14 / 15** |
+| Fully closed eyes wrongly flagged | 15 / 42 | **0 / 42** |
+| Complete, severe or moderate facial palsy flagged | 15 / 15 | 14 / 15 |
+| Frames usable in very dim light (photos at 30% brightness) | 49 / 300 | **299 / 300** |
+
+What changed: the white-of-the-eye and eyebrow-density readings, which depend on pixels, misread real skin (closed eyelids looked "white", naturally thin eyebrows looked "lost"), so they no longer raise a flag on their own; eye closure now uses the difference between the two eyes; facial weakness needs the smile and eyebrow on the same side; and poor light no longer blocks the scan, which caused repeated "retry" requests on phones.
+
+Mild and near-normal palsies are mostly not flagged (2 / 10); version 1.0 flagged them only through the faulty eye reading that also flagged 6 of 10 healthy people. These are studio photos of facial palsy, not phone videos of leprosy, and 10 healthy people is a small number, so treat the figures as a sanity check, not a validation. To reproduce them: `python tools/meei/download.py`, `python tools/meei/dump.py`, `node tools/meei/eval.mjs` (the photos are downloaded to `data/`, which git ignores).
+
 ## Data sources
 
-See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). In short: as of December 2026 there is **no public dataset of face or eye photos of leprosy patients**. Existing public leprosy AI work covers skin lesions only, so SparshScan learns the face signs from your own confirmed scans.
+See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). In short: as of December 2026 there is **no public dataset of face or eye photos of leprosy patients**. Existing public leprosy AI work covers skin lesions only. SparshScan's face checks are tuned on a public facial palsy dataset (above) and then learn from your own confirmed scans.
 
 ## Limitations
 
-* Starting thresholds are educated guesses, checked on synthetic faces only, until real confirmed scans are added.
-* Very small eyelid gaps (about 1–2 mm) may be missed. The landmark model tends to "see" a closed eye, which is why SparshScan relies mainly on the visible white of the eye.
-* Lighting, glasses, heavy makeup, headscarves over the forehead and threaded eyebrows can affect the measurements. The app checks lighting and head position and asks about eyebrow shaping.
+* The limits were tuned on studio photos of 60 people with and without facial palsy, not on phone videos of people with leprosy. Confirmed scans from your own testing will tune them further.
+* Very small eyelid gaps (about 1 mm) may be missed: 1 of the 15 open eyes in the MEEI set was missed.
+* Glasses, heavy makeup and headscarves over the forehead can affect the measurements. The app checks head position, and poor light only switches off the pixel-based readings.
 * With few people, accuracy numbers are very uncertain. Report them with the counts, e.g. "8/9".
 * Real clinical use would need ethics approval and a proper validation study.
 

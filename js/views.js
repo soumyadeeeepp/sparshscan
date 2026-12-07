@@ -46,24 +46,27 @@ export function referralHTML(plan) {
     <p class="muted small">${t('ref_owner')}</p>`;
 }
 
+// [label, feature, scored]. Unscored readings are shown for the record only
+// (they did not separate healthy from abnormal on real faces).
 const MEASURES = [
-  ['m_closeGentle', 'closeGentleWorst'],
-  ['m_sclera', 'scleraWorst'],
-  ['m_blinkScore', 'blinkScoreMin'],
-  ['m_closeTight', 'closeTightWorst'],
-  ['m_smileAsym', 'smileAsym'],
-  ['m_browAsym', 'browAsym'],
-  ['m_browOI', 'browOIMin'],
+  ['m_closeGentle', 'closeGentleWorst', true],
+  ['m_closeAsym', 'closeGentleAsym', true],
+  ['m_blinkScore', 'blinkScoreMin', true],
+  ['m_closeTight', 'closeTightWorst', true],
+  ['m_smileAsym', 'smileAsym', true],
+  ['m_browAsym', 'browAsym', true],
+  ['m_sclera', 'scleraWorst', false],
+  ['m_browOI', 'browOIMin', false],
 ];
 
 function barsHTML(f, T) {
-  return MEASURES.map(([label, key]) => {
+  return MEASURES.map(([label, key, scored]) => {
     const th = T[key];
     const v = f[key];
-    const bad = isAbnormal(v, th);
+    const bad = scored && isAbnormal(v, th);
     const fill = finite(v) ? Math.max(2, Math.min(100, (v / (th.value * 2)) * 100)) : 0;
-    const limit = `${th.dir === 'above' ? '≤' : '≥'} ${fmt(th.value, 2)}`;
-    return `<div class="mbar ${bad ? 'bad' : ''} ${finite(v) ? '' : 'na'}">
+    const limit = scored ? `${th.dir === 'above' ? '≤' : '≥'} ${fmt(th.value, 2)}` : `(${t('not_scored')})`;
+    return `<div class="mbar ${bad ? 'bad' : ''} ${finite(v) && scored ? '' : 'na'}">
       <div class="mbar-label">${t(label)}</div>
       <div class="mbar-track"><div class="mbar-fill" style="width:${fill}%"></div><div class="mbar-mark"></div></div>
       <div class="mbar-val">${fmt(v, 2)} <span class="muted">${limit}</span></div>
@@ -102,7 +105,7 @@ const FACESETS = {
 };
 const NO = {
   patch: 'no', numbness: 'no', weakness: 'no', painlessWounds: 'no', nerveThick: 'no', nodules: 'no', nasal: 'no',
-  eyeSymptoms: 'no', contact: 'no', eyebrowShaping: 'no', priorFacialPalsy: 'no', previouslyTreated: 'no',
+  eyeSymptoms: 'no', contact: 'no', eyebrowLoss: 'no', priorFacialPalsy: 'no', previouslyTreated: 'no',
 };
 export const PERSONAS = [
   { id: 'kavita', set: 'healthy', answers: { ...NO } },
@@ -112,7 +115,7 @@ export const PERSONAS = [
     answers: { ...NO, patch: 'yes', patchSensation: 'reduced', numbness: 'yes', nerveThick: 'untested', eyeSymptoms: 'yes', contact: 'unsure' },
   },
   { id: 'salma', set: 'palsy', answers: { ...NO, weakness: 'yes' } },
-  { id: 'bhola', set: 'madarosis', answers: { ...NO, nodules: 'yes', nasal: 'yes', contact: 'yes' } },
+  { id: 'bhola', set: 'madarosis', answers: { ...NO, nodules: 'yes', nasal: 'yes', contact: 'yes', eyebrowLoss: 'yes' } },
 ];
 
 const demo = { personaId: 'ramesh', running: false, result: null };
@@ -288,21 +291,26 @@ function gauss(r) {
   return Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
 }
 let simId = 0;
+// Simulated measurements follow the ranges measured on real faces in the MEEI
+// facial palsy standard set (tools/meei_eval.mjs): healthy eyes close to 0.05-0.16
+// of their open height; eyes that do not close stay at 0.16-0.81.
 export function simHealthy(r) {
   return {
     id: `sim_h${simId++}`,
     createdAt: '2026-01-01T00:00:00Z',
     faceScanned: true,
     features: {
-      closeGentleWorst: 0.2 + 0.07 * Math.abs(gauss(r)),
-      closeGentleAsym: Math.abs(0.06 * gauss(r)),
-      scleraWorst: Math.abs(0.025 * gauss(r)),
-      blinkScoreMin: 0.6 + 0.08 * gauss(r),
-      closeTightWorst: 0.15 + 0.05 * Math.abs(gauss(r)),
-      smileAsym: Math.abs(0.13 * gauss(r)),
-      browAsym: Math.abs(0.15 * gauss(r)),
-      browOIMin: 0.72 + 0.13 * gauss(r),
+      closeGentleWorst: 0.07 + 0.04 * Math.abs(gauss(r)),
+      closeGentleAsym: Math.abs(0.035 * gauss(r)),
+      scleraWorst: Math.abs(0.4 * gauss(r)),
+      blinkScoreMin: 0.68 + 0.07 * gauss(r),
+      closeTightWorst: 0.14 + 0.05 * Math.abs(gauss(r)),
+      smileAsym: Math.abs(0.08 * gauss(r)),
+      browAsym: Math.abs(0.09 * gauss(r)),
+      browOIMin: 0.4 + 0.2 * gauss(r),
       browRefOk: true,
+      smileWeakSide: r() < 0.5 ? 'R' : 'L',
+      browWeakSide: r() < 0.5 ? 'R' : 'L',
     },
     answers: { patch: 'no', numbness: r() < 0.1 ? 'yes' : 'no' },
     label: { status: 'healthy', signs: {} },
@@ -316,17 +324,20 @@ export function simPatient(r) {
     createdAt: '2026-01-01T00:00:00Z',
     faceScanned: true,
     features: {
-      closeGentleWorst: lago ? 0.3 + 0.12 * Math.abs(gauss(r)) : 0.22 + 0.05 * Math.abs(gauss(r)),
-      closeGentleAsym: lago ? 0.12 + 0.08 * Math.abs(gauss(r)) : Math.abs(0.05 * gauss(r)),
-      scleraWorst: lago ? 0.18 + 0.1 * Math.abs(gauss(r)) : Math.abs(0.03 * gauss(r)),
-      blinkScoreMin: lago ? 0.5 + 0.1 * gauss(r) : 0.6 + 0.08 * gauss(r),
-      closeTightWorst: lago ? 0.25 + 0.1 * Math.abs(gauss(r)) : 0.16,
-      smileAsym: face === 'palsy' ? 0.42 + 0.15 * Math.abs(gauss(r)) : Math.abs(0.15 * gauss(r)),
-      browAsym: face === 'palsy' ? 0.45 + 0.15 * Math.abs(gauss(r)) : Math.abs(0.15 * gauss(r)),
-      browOIMin: face === 'brows' ? 0.3 + 0.12 * gauss(r) : 0.68 + 0.12 * gauss(r),
+      closeGentleWorst: lago ? 0.25 + 0.2 * Math.abs(gauss(r)) : 0.1 + 0.05 * Math.abs(gauss(r)),
+      closeGentleAsym: lago ? 0.16 + 0.12 * Math.abs(gauss(r)) : Math.abs(0.04 * gauss(r)),
+      scleraWorst: Math.abs((lago ? 1.0 : 0.4) * gauss(r)),
+      blinkScoreMin: lago ? 0.4 + 0.12 * gauss(r) : 0.66 + 0.07 * gauss(r),
+      closeTightWorst: lago ? 0.3 + 0.15 * Math.abs(gauss(r)) : 0.15,
+      smileAsym: face === 'palsy' ? 0.45 + 0.15 * Math.abs(gauss(r)) : Math.abs(0.1 * gauss(r)),
+      browAsym: face === 'palsy' ? 0.5 + 0.15 * Math.abs(gauss(r)) : Math.abs(0.1 * gauss(r)),
+      browOIMin: 0.35 + 0.2 * gauss(r),
       browRefOk: true,
+      smileWeakSide: 'L',
+      browWeakSide: 'L',
     },
     answers: {
+      eyebrowLoss: face === 'brows' ? 'yes' : 'no',
       patch: r() < 0.6 ? 'yes' : 'no',
       patchSensation: r() < 0.5 ? 'reduced' : 'normal',
       numbness: r() < 0.55 ? 'yes' : 'no',
@@ -359,8 +370,8 @@ export function labCases(pre, env = {}) {
       id: 'shaped',
       run: () => {
         const f = { ...H, browOI_R: 0.05, browOI_L: 0.06, browOIMin: 0.05, browRefOk: true };
-        const o = assess(M, { faceScanned: true, features: f, answers: { eyebrowShaping: 'yes' } });
-        return { pass: o.signs.madarosis.skipped === 'shaping' && o.level === 'low', text: t('chk_skipped', { level: lvl(o) }) };
+        const o = assess(M, { faceScanned: true, features: f, answers: { eyebrowLoss: 'no' } });
+        return { pass: !o.signs.madarosis.flag && o.level === 'low', text: t('chk_skipped', { level: lvl(o) }) };
       },
     },
     {
@@ -394,10 +405,18 @@ export function labCases(pre, env = {}) {
       },
     },
     {
+      id: 'glare',
+      run: () => {
+        const f = { ...H, scleraWorst: 1.8, scleraWorstSide: 'R', scleraTightWorst: 1.4 };
+        const o = assess(M, { faceScanned: true, features: f, answers: {} });
+        return { pass: !o.signs.lagophthalmos.flag && o.level === 'low', text: t('chk_glare', { level: lvl(o) }) };
+      },
+    },
+    {
       id: 'light',
       run: () => {
-        const q = frameQuality(P0, W, Hh, { lum: 130, sat: 0.4, balance: 0.42 }, QUALITY);
-        return { pass: q.ok && !q.pixelOk && q.issues.includes('uneven'), text: t('chk_pixel', { b: '0.42' }) };
+        const q = frameQuality(P0, W, Hh, { lum: 40, sat: 0.4, balance: 0.42 }, QUALITY);
+        return { pass: q.ok && !q.pixelOk && q.issues.includes('dark') && q.issues.includes('uneven'), text: t('chk_pixel') };
       },
     },
     {

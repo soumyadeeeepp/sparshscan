@@ -1,0 +1,25 @@
+{
+ "note": "Gentle eye closure (photo 3) graded by eye for every MEEI subject: is a gap with the white of the eye or the eyeball visible on either side? Used to check the eye-closure rule.",
+ "gap_visible": [
+  "CompleteFlaccid1",
+  "CompleteFlaccid2",
+  "CompleteFlaccid3",
+  "CompleteFlaccid5",
+  "MildFlaccid2",
+  "ModerateFlaccid3",
+  "ModerateFlaccid4",
+  "SevereFlaccid1",
+  "SevereFlaccid2",
+  "SevereFlaccid3",
+  "SevereFlaccid4",
+  "SevereFlaccid5",
+  "Synkinetic_Complete5",
+  "Synkinetic_Moderate1",
+  "Synkinetic_Moderate3"
+ ],
+ "uncertain": [
+  "CompleteFlaccid4",
+  "Synkinetic_Severe2",
+  "Synkinetic_NearNormal1"
+ ]
+}

@@ -5,7 +5,7 @@ import {
   toPx, measureGeometry, analysisROI, skinReference, frameQuality, scleraFraction, eyebrowDensity, blendshapeMap,
 } from './metrics.js';
 import { summarizeStep, validateStep } from './features.js';
-import { STEPS, QUALITY, MIN_VALID_FRAMES, MAX_STEP_RETRIES } from './config.js';
+import { STEPS, QUALITY, MIN_VALID_FRAMES, MAX_STEP_RETRIES, STEP_EXTEND_MS } from './config.js';
 import { DRAW } from './landmarks.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -192,11 +192,20 @@ export class ScanSession {
         count: 0,
         pixels: PIXELS_FOR_STEP[step.id],
       };
-      setTimeout(() => {
+      const finish = () => {
         const c = this.capture;
         this.capture = null;
         resolve(c);
-      }, step.durationMs);
+      };
+      // Slow phones: if too few good frames arrived, keep capturing a little longer.
+      const check = () => {
+        const c = this.capture;
+        if (!c || this.aborted) return finish();
+        const elapsed = performance.now() - c.start;
+        if (c.frames.length >= MIN_VALID_FRAMES || elapsed >= step.durationMs + STEP_EXTEND_MS) return finish();
+        setTimeout(check, 200);
+      };
+      setTimeout(check, step.durationMs);
     });
   }
 
