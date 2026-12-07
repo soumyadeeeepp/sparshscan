@@ -174,12 +174,14 @@ export function recordsToCSV(records) {
     'id', 'createdAt', 'code', 'age', 'sex', 'faceScanned', 'scanMode', 'ruleLevel', 'rulePoints', 'finalLevel', 'probability',
     ...CSV_FEATURES, ...CSV_ANSWERS.map((a) => `q_${a}`),
     'label_status', 'label_source', 'label_lagophthalmos', 'label_facialWeakness', 'label_madarosis',
+    'followUp_due', 'followUp_status',
   ];
   const rows = records.map((r) => [
     r.id, r.createdAt, r.code, r.age, r.sex, r.faceScanned, r.scanMode, r.result?.ruleLevel, r.result?.rulePoints, r.result?.level, r.result?.prob,
     ...CSV_FEATURES.map((k) => r.features?.[k]),
     ...CSV_ANSWERS.map((k) => r.answers?.[k]),
     r.label?.status, r.label?.source, r.label?.signs?.lagophthalmos, r.label?.signs?.facialWeakness, r.label?.signs?.madarosis,
+    r.followUp?.due, r.followUp?.status,
   ]);
   return [head, ...rows].map((row) => row.map(csvCell).join(',')).join('\n');
 }

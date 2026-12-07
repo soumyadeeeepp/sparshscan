@@ -158,7 +158,10 @@ def main():
                 results['toast'] = page.inner_text('#toast')
             if name == 'lagophthalmos':
                 assert 'right side' in ' '.join(f), f'side wrong: {f}'
-                assert page.locator('#result .note.danger').count() == 1, 'urgent eye warning missing'
+                assert page.locator('#result > .note.danger, #result .level ~ .note.danger').count() >= 1 and 'eye' in page.inner_text('#result').lower(), 'urgent eye warning missing'
+                assert page.locator('#result .next-step .note.danger').count() == 1, 'eye check in next step missing'
+                nxt = page.inner_text('#result .next-step')
+                assert 'within 3 days' in nxt and 'Owner: health worker' in nxt, f'next step: {nxt}'
                 shot(page, '04-result-lagophthalmos')
             page.click('#result [data-action="home"]')
 
@@ -192,7 +195,7 @@ def main():
         page.click('#result [data-action="home"]')
 
         # history + learning with injected confirmed scans (numbers only)
-        page.click('#home [data-action="history"]')
+        page.click('#nav [data-view="history"]')
         assert page.locator('#history .rec').count() == 6, 'expected 6 saved scans'
         page.evaluate("""() => {
           const recs = JSON.parse(localStorage.getItem('sparshscan.records.v1'));
@@ -208,7 +211,7 @@ def main():
         }""")
         page.reload()
         page.wait_for_selector('#home h1')
-        page.click('#home [data-action="history"]')
+        page.click('#nav [data-view="history"]')
         txt = page.inner_text('#history')
         assert 'The learned model is active.' in txt, 'model should be active'
         assert 'Sensitivity' in txt and 'Specificity' in txt, 'accuracy missing'
@@ -235,9 +238,65 @@ def main():
         assert 'records' not in mdl, 'model must not contain patient records'
         results['model_trainedOn'] = mdl['trainedOn']
 
+        # ---- prototype views ----
+        # Demo patients: the real pipeline on synthetic faces, with the decision panel
+        page.click('#nav [data-view="demo"]')
+        expected = {'kavita': 'low', 'ramesh': 'high', 'salma': 'medium', 'bhola': 'high'}
+        demo = {}
+        for pid, lvl in expected.items():
+            page.click(f'#demo [data-action="demo-pick"][data-id="{pid}"]')
+            page.click('#demo [data-action="demo-run"]')
+            page.wait_for_selector('#demo-behind .level', timeout=120000)
+            cls = page.get_attribute('#demo-behind .level', 'class')
+            assert lvl in cls.split(), f'demo {pid}: expected {lvl}, got {cls}'
+            status = page.inner_text('#demo-status')
+            demo[pid] = {'level': lvl, 'live': 'live' in status.lower()}
+            if pid == 'ramesh':
+                page.click('#demo-behind details summary')
+                shot(page, '11-demo-behind-the-scan')
+        assert 'Owner: health worker' in page.inner_text('#demo-behind'), 'referral owner missing'
+        results['demo'] = demo
+
+        # Failure Lab: every live check must pass
+        page.click('#nav [data-view="lab"]')
+        page.wait_for_function("() => /checks pass/.test(document.querySelector('#lab-summary')?.textContent || '')", timeout=30000)
+        summary = page.inner_text('#lab-summary')
+        fails = [c.inner_text().split('\n')[0] for c in page.locator('#lab .lab-card.bad').all()]
+        assert summary.startswith('12 of 12'), f'failure lab: {summary} {fails}'
+        results['failure_lab'] = summary
+        page.set_viewport_size({'width': 1100, 'height': 900})
+        shot(page, '12-failure-lab')
+        page.set_viewport_size({'width': 430, 'height': 900})
+
+        # Learning Lab: simulated data, real learning code
+        page.click('#nav [data-view="learn"]')
+        assert 'not active yet' in page.inner_text('#learn')
+        for kind in ['healthy', 'patients', 'unconfirmed', 'healthy', 'patients']:
+            page.click(f'#learn [data-action="ll-add"][data-kind="{kind}"]')
+        txt = page.inner_text('#learn')
+        assert 'The learned model is active.' in txt and '5 unconfirmed (ignored)' in txt, 'learning lab'
+        assert page.locator('#learn svg.chart polyline').count() == 2, 'learning chart'
+        results['learning_lab'] = [l for l in txt.splitlines() if 'confirmed scans' in l or 'Sensitivity' in l or 'Specificity' in l]
+        shot(page, '13-learning-lab')
+
+        # Follow-ups: real Medium/High screenings with owner and deadline
+        page.click('#nav [data-view="follow"]')
+        txt = page.inner_text('#follow')
+        assert 'open' in txt and 'Due' in txt, 'follow-ups missing'
+        before = page.locator('#follow [data-action="fu-visited"]').count()
+        page.locator('#follow [data-action="fu-visited"]').first.click()
+        assert page.locator('#follow [data-action="fu-visited"]').count() == before - 1, 'mark visited'
+        results['follow_ups'] = page.inner_text('#follow .lab-summary')
+        shot(page, '14-follow-ups')
+
+        # About
+        page.click('#nav [data-view="about"]')
+        txt = page.inner_text('#about')
+        assert 'Privacy & consent' in txt and 'Limitations' in txt, 'about page'
+
         # Hindi
         page.click('#hdr-lang')
-        page.click('#history [data-action="home"]')
+        page.click('#nav [data-view="home"]')
         assert 'जाँच शुरू करें' in page.inner_text('#home'), 'Hindi home missing'
         shot(page, '06-home-hindi')
         browser.close()

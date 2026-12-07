@@ -5,6 +5,10 @@ import { DICTS, t, setLang } from '../js/i18n.js';
 import { QUESTIONS, optionKey } from '../js/questions.js';
 import { STEPS, DEFAULT_THRESHOLDS } from '../js/config.js';
 import { ruleScore, detectSigns } from '../js/scoring.js';
+import { PERSONAS, labCases } from '../js/views.js';
+
+const PRE = JSON.parse(readFileSync(new URL('../demo/precomputed.json', import.meta.url), 'utf8'));
+const LAB_IDS = labCases(PRE, { inArtifact: () => false, headOk: async () => true }).map((c) => c.id);
 
 test('English and Hindi have exactly the same keys, none empty', () => {
   const en = Object.keys(DICTS.en).sort();
@@ -44,6 +48,17 @@ test('every dynamic key exists', () => {
   for (const q of ['noFace', 'tooFar', 'tooClose', 'tilt', 'turn', 'offFrame', 'dark', 'bright', 'uneven', 'good']) keys.push(`q_${q}`);
   for (const m of ['healthy-range', 'best-split']) keys.push(`method_${m.replace('-', '_')}`);
   for (const s of ['f', 'm', 'o', 'na']) keys.push(`sex_${s}`);
+  // prototype views
+  for (const v of ['screen', 'demo', 'lab', 'learn', 'follow', 'history', 'about']) keys.push(`nav_${v}`);
+  for (const p of PERSONAS) keys.push(`p_${p.id}_name`, `p_${p.id}_story`);
+  for (const c of LAB_IDS) keys.push(`fl_${c}_t`, `fl_${c}_p`, `fl_${c}_d`);
+  for (const p of ['privacy', 'access', 'offline', 'oversight', 'learning', 'safety']) keys.push(`pl_${p}`, `pl_${p}_w`, `pl_${p}_y`);
+  for (const i of [1, 2, 3, 4, 5]) keys.push(`ab_step${i}`);
+  for (const i of [1, 2, 3]) keys.push(`ab_limit${i}`);
+  for (const m of ['live', 'pre']) keys.push(`mode_${m}`);
+  for (const m of ['photo', 'live']) keys.push(`chk_photo_${m}`);
+  for (const m of ['local', 'web']) keys.push(`chk_offline_${m}`);
+  for (const k of ['urgent', 'checkup']) keys.push(`ref_${k}`);
   for (const k of Object.keys(DEFAULT_THRESHOLDS)) assert.ok(k);
   // every finding key that scoring can produce
   const everything = {

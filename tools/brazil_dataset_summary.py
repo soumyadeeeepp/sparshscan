@@ -7,7 +7,7 @@ Code/dictionary: https://github.com/dotlab-brazil/leprosy-dataset
 It has NO photos. It records the clinical eye/face examination of leprosy
 patients (e.g. "can close eyes without force" right/left), which is the
 same examination SparshScan's gentle/tight eye-closure steps imitate.
-Use it to quote real numbers in your pitch ("X% of patients had eyelid
+Use it to quote real numbers ("X% of patients had eyelid
 closure problems") and to sanity-check the starting weights.
 
 1. Download the dataset from Mendeley (button "Download All") and unzip it

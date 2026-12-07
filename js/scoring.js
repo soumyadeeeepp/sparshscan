@@ -91,7 +91,7 @@ export function ruleScore(signs, a = {}, P = RULE_POINTS, faceScanned = true) {
   const findings = [];
   const add = (key, sev, points = 0, vars = {}) => {
     pts += points;
-    findings.push({ key, sev, vars });
+    findings.push({ key, sev, vars, points });
   };
 
   // WHO cardinal sign 1: skin patch with definite loss of sensation
@@ -149,4 +149,16 @@ export function levelFromProbability(p, referP) {
   if (p >= Math.max(0.7, referP)) return 'high';
   if (p >= referP) return 'medium';
   return 'low';
+}
+
+/**
+ * Who does what by when. level: final level; rules: ruleScore() output.
+ * Returns { kind: 'none' | 'checkup' | 'urgent', days, eye, due (ISO date) }.
+ */
+export function referralPlan(level, rules, from = new Date()) {
+  if (level === 'low') return { kind: 'none', days: null, eye: false, due: null };
+  const urgent = level === 'high' || !!(rules && rules.urgentEye);
+  const days = urgent ? 3 : 14;
+  const due = new Date(from.getTime() + days * 86400000).toISOString();
+  return { kind: urgent ? 'urgent' : 'checkup', days, eye: !!(rules && rules.urgentEye), due };
 }

@@ -1,6 +1,6 @@
 # Testing protocol for SparshScan
 
-This protocol is for a **small, supervised trial** (for example before a hackathon demo): a few leprosy patients, healthy volunteers and yourself. It is not a clinical study. Publishing results, or any real clinical use, needs approval from an institutional ethics committee.
+This protocol is for a **small, supervised trial** (for example a first pilot): a few leprosy patients, healthy volunteers and yourself. It is not a clinical study. Publishing results, or any real clinical use, needs approval from an institutional ethics committee.
 
 ## 1. Before you start
 
@@ -18,7 +18,7 @@ This protocol is for a **small, supervised trial** (for example before a hackath
 
 ## 2. Who to test
 
-| Group | Aim (minimum for the hackathon → better) | Confirmed result to enter |
+| Group | Aim (minimum for a first pilot → better) | Confirmed result to enter |
 |---|---|---|
 | Healthy volunteers (friends, family, yourself) | 10 → 30+ | *Healthy, no leprosy* |
 | Leprosy patients (under or after treatment) | 3 → 15+ | *Leprosy (confirmed by a doctor)* |

@@ -1,8 +1,23 @@
+<p align="center">
+  <img src="docs/banner.svg" alt="SparshScan: leprosy early warning from the face, eyes and a few questions" width="100%">
+</p>
+
+<p align="center">
+  <img alt="Runs on the device" src="https://img.shields.io/badge/runs-on%20the%20device-0f766e">
+  <img alt="Works offline" src="https://img.shields.io/badge/works-offline-0f766e">
+  <img alt="English and Hindi" src="https://img.shields.io/badge/language-English%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80-0f766e">
+  <img alt="MediaPipe Face Landmarker" src="https://img.shields.io/badge/face%20model-MediaPipe%20Face%20Landmarker-4285F4">
+  <img alt="45 unit tests" src="https://img.shields.io/badge/unit%20tests-45%20passing-2ea043">
+  <img alt="Failure Lab 12 of 12" src="https://img.shields.io/badge/Failure%20Lab-12%2F12%20checks-2ea043">
+  <img alt="No install" src="https://img.shields.io/badge/install-none%20(static%20web%20app)-555">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-555">
+</p>
+
 # SparshScan 👁️
 
 **Early warning screening for leprosy from the face, eyes and a few simple questions, using just a phone camera.**
 
-> ⚠️ SparshScan is a screening aid built for a hackathon. It is **not a diagnosis** and has not been clinically validated. Every positive result must be confirmed by a doctor.
+> ⚠️ SparshScan is a personal project and a screening aid. It is **not a diagnosis** and has not been clinically validated. Every positive result must be confirmed by a doctor.
 
 Existing leprosy AI tools look only at **skin patches**. SparshScan also checks the **face and eyes**, where leprosy damages nerves and can lead to blindness. Clinicians already look for these signs, yet they are easy to miss in the field:
 
@@ -25,9 +40,27 @@ It then asks guided questions built around the **WHO cardinal signs**, including
 * It starts from expert medical rules and trusts the data more as confirmed scans add up. The learned model can only **raise** a warning above the rules, never hide one.
 * It reports **honest accuracy** (leave-one-out: each person is predicted by a model that never saw them).
 
+## Inside the app
+
+| Section | What it shows |
+|---|---|
+| **Screen** | The real screening: consent, a 40-second guided face scan (or 5 photos), questions, then Low / Medium / High with a next step, an owner and a deadline |
+| **Demo patients** | Four fictional people with synthetic faces. Press *Run the scan* and the real pipeline measures each face live, then **Behind the scan** shows every measurement against its limit, every rule that fired with its points, the learned model, the decision, the referral and an audit trail |
+| **Failure Lab** | 12 things that go wrong in the field (threaded eyebrows, old Bell's palsy, a shy smile, side light, no camera, no internet, a model that says "fine"…). Each card runs a live check against the real code |
+| **Learning Lab** | Add simulated healthy people, confirmed patients and unconfirmed scans, and watch the limits move and the honest (leave-one-out) accuracy change. Unconfirmed scans are ignored |
+| **Follow-ups** | Every real Medium or High result, with its deadline, overdue count and "mark visited" |
+| **History** | Saved scans (numbers only), confirmed results, accuracy, export and import |
+| **About** | How it works, design pillars (privacy, access, offline, human oversight, honest learning, safety) and limitations |
+
+<p align="center"><img src="docs/screenshots/web-home.png" alt="Home screen" width="49%"> <img src="docs/screenshots/web-demo.png" alt="Demo patients" width="49%"></p>
+<p align="center"><img src="docs/screenshots/web-behind-the-scan.png" alt="Behind the scan: measurements, rules, decision, owner and deadline" width="49%"> <img src="docs/screenshots/web-failure-lab.png" alt="Failure Lab: 12 of 12 checks pass" width="49%"></p>
+<p align="center"><img src="docs/screenshots/web-learning-lab.png" alt="Learning Lab" width="60%"></p>
+
+All faces in the screenshots are synthetic, rendered from MediaPipe's canonical 3D face model. They are not real people.
+
 ## Screenshots
 
-Run `python tests/e2e_browser.py --shots` to save screenshots of every screen to `docs/screenshots/`. They use a synthetic face rendered from MediaPipe's canonical 3D face model, not a real person.
+Run `python tests/e2e_browser.py --shots` to save phone-size screenshots of every screen to `docs/screenshots/`.
 
 ## How it works
 
@@ -82,18 +115,20 @@ Every phone that opens the app then starts from the improved model.
 ## Tests
 
 ```bash
-npm test                         # 37 unit tests (Node 18+, no dependencies)
+npm test                         # 45 unit tests (Node 18+, no dependencies)
 pip install playwright && python -m playwright install chromium
 python tests/synthetic/make_assets.py   # creates the synthetic test faces
 python tests/e2e_browser.py      # full browser test with the real MediaPipe model
 ```
-Create the test faces first with `python tests/synthetic/make_assets.py` (needs `numpy` and `pillow`). The browser test feeds the app these **synthetic faces** (rendered from MediaPipe's canonical face mesh by `tests/synthetic/render_face.py`) for a healthy face, an eye that does not close, one-sided facial weakness and outer eyebrow loss. It checks that each one is detected through the real camera pipeline.
+Create the test faces first with `python tests/synthetic/make_assets.py` (needs `numpy` and `pillow`). The browser test feeds the app these **synthetic faces** (rendered from MediaPipe's canonical face mesh by `tests/synthetic/render_face.py`) for a healthy face, an eye that does not close, one-sided facial weakness and outer eyebrow loss. It checks that each one is detected through the real camera pipeline, then runs the Demo patients, Failure Lab, Learning Lab and Follow-ups.
 
 ## Project structure
 
 ```
 index.html, css/            app shell and styles
 js/app.js                   screens and flow
+js/views.js                 Demo patients, Failure Lab, Learning Lab, Follow-ups, About
+js/record.js                the saved record (numbers only) + follow-up
 js/scan.js, js/camera.js    camera + MediaPipe + 5-step scan protocol (video and photo mode)
 js/platform.js              downloads, dialogs and photo loading (works inside Claude artifacts too)
 js/metrics.js               pure measurement functions
@@ -106,7 +141,8 @@ js/config.js                starting thresholds and settings
 model/model.json            shared starting model (numbers only)
 tools/train_model.mjs       train the shared model from data exports
 tools/brazil_dataset_summary.py   summarise the public Brazilian clinical dataset
-docs/                       testing protocol, data sources, screenshots
+docs/                       testing protocol, data sources, banner, screenshots
+demo/                       synthetic demo faces + measurements recorded with the same model
 tools/fetch_vendor.sh       optional: download MediaPipe for offline use
 vendor/, models/            (after fetch_vendor.sh) MediaPipe Tasks Vision 1.2.3 + face_landmarker.task (Apache 2.0)
                             (hosts that cannot serve .task files can use a base64 copy:
@@ -118,7 +154,7 @@ tests/                      unit tests, browser test, synthetic faces
 
 See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). In short: as of December 2026 there is **no public dataset of face or eye photos of leprosy patients**. Existing public leprosy AI work covers skin lesions only, so SparshScan learns the face signs from your own confirmed scans.
 
-## Limitations (say these out loud in your pitch)
+## Limitations
 
 * Starting thresholds are educated guesses, checked on synthetic faces only, until real confirmed scans are added.
 * Very small eyelid gaps (about 1–2 mm) may be missed. The landmark model tends to "see" a closed eye, which is why SparshScan relies mainly on the visible white of the eye.

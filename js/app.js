@@ -9,6 +9,8 @@ import { computeFeatures, summarizeStep, validateStep } from './features.js';
 import { saveFile, confirmDialog, inArtifact, loadImageFile } from './platform.js';
 import { isAbnormal } from './scoring.js';
 import * as voice from './voice.js';
+import { buildRecord } from './record.js';
+import * as views from './views.js';
 import { DEFAULT_THRESHOLDS, LEARNING, APP_VERSION, STEPS, MAX_STEP_RETRIES } from './config.js';
 
 const store = new Store();
@@ -82,14 +84,48 @@ function modelStatusHTML() {
 }
 
 // ---------------------------------------------------------------- ui basics
+const TAB_OF = { home: 'home', consent: 'home', scan: 'home', questions: 'home', result: 'home' };
+const NAV = [
+  ['home', 'nav_screen'],
+  ['demo', 'nav_demo'],
+  ['lab', 'nav_lab'],
+  ['learn', 'nav_learn'],
+  ['follow', 'nav_follow'],
+  ['history', 'nav_history'],
+  ['about', 'nav_about'],
+];
+const viewCtx = { store, getModel: () => model };
+
+function renderNav() {
+  const active = TAB_OF[screen] || screen;
+  const open = store.records().filter((r) => r.result && r.result.level !== 'low' && !(r.followUp && r.followUp.status === 'visited') && !(r.label && r.label.status && r.label.status !== 'unknown')).length;
+  $('#nav').innerHTML = NAV.map(
+    ([id, key]) =>
+      `<button class="tab ${id === active ? 'active' : ''}" data-action="nav" data-view="${id}" ${id === active ? 'aria-current="page"' : ''}>${t(key)}${
+        id === 'follow' && open ? ` <span class="count">${open}</span>` : ''
+      }</button>`,
+  ).join('');
+  const btn = $('#nav .tab.active');
+  if (btn && btn.scrollIntoView) btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
 function show(id) {
   if (screen === 'scan' && id !== 'scan') stopSession();
   screen = id;
   document.querySelectorAll('.screen').forEach((s) => {
     s.hidden = s.id !== id;
   });
+  renderNav();
   window.scrollTo(0, 0);
 }
+
+const VIEW_RENDER = {
+  demo: () => views.renderDemo($('#demo'), viewCtx),
+  lab: () => views.renderLab($('#lab')),
+  learn: () => views.renderLearn($('#learn')),
+  follow: () => views.renderFollow($('#follow'), viewCtx),
+  about: () => views.renderAbout($('#about')),
+};
 
 let toastTimer = null;
 function toast(msg) {
@@ -129,7 +165,8 @@ function renderHeader() {
 
 function rerender() {
   renderHeader();
-  const r = { home: renderHome, consent: renderConsent, questions: renderQuestion, result: renderResult, history: renderHistory }[screen];
+  renderNav();
+  const r = { home: renderHome, consent: renderConsent, questions: renderQuestion, result: renderResult, history: renderHistory, ...VIEW_RENDER }[screen];
   if (r) r();
   else if (screen === 'scan' && cur && cur.photo) renderPhotoStep();
 }
@@ -140,11 +177,22 @@ function renderHome() {
     <div class="hero">
       <div class="logo" aria-hidden="true">👁️</div>
       <h1>${t('app_name')}</h1>
+      <p class="kicker">${t('home_kicker')}</p>
       <p class="tagline">${t('tagline')}</p>
     </div>
-    <p class="note warn">${t('disclaimer_short')}</p>
+    <div class="stats">
+      <div><strong>478</strong><span>${t('stat_points')}</span></div>
+      <div><strong>${STEPS.length}</strong><span>${t('stat_steps')}</span></div>
+      <div><strong>100%</strong><span>${t('stat_device')}</span></div>
+      <div><strong>2</strong><span>${t('stat_langs')}</span></div>
+    </div>
     <button class="btn primary big" data-action="start">${t('btn_start')}</button>
-    <button class="btn big" data-action="history">${t('btn_history')}</button>
+    <div class="row">
+      <button class="btn" data-action="nav" data-view="demo">${t('home_demo_btn')}</button>
+      <button class="btn" data-action="nav" data-view="lab">${t('home_lab_btn')}</button>
+    </div>
+    <p class="note warn small">${t('disclaimer_short')}</p>
+    <div class="card"><h3>${t('home_why_title')}</h3><p class="small">${t('home_why')}</p></div>
     <div class="card settings">
       <label>${t('lang_label')}
         <select id="set-lang">
@@ -561,27 +609,7 @@ function renderQuestion() {
 }
 
 function finish() {
-  const record = {
-    id: cur.id,
-    createdAt: new Date().toISOString(),
-    appVersion: APP_VERSION,
-    code: cur.code || '',
-    age: cur.age,
-    sex: cur.sex,
-    faceScanned: !!cur.faceScanned,
-    scanMode: cur.faceScanned ? cur.scanMode || 'video' : null,
-    features: cur.features || { measured: {} },
-    answers: cur.answers,
-    label: null,
-  };
-  const out = assess(model, record);
-  record.result = {
-    level: out.level,
-    ruleLevel: out.rules.level,
-    rulePoints: out.rules.points,
-    prob: finite(out.prob) ? Math.round(out.prob * 1000) / 1000 : null,
-    modelLabelled: totalLabelled(model),
-  };
+  const { record, out } = buildRecord(cur, model);
   cur.saved = false;
   if (settings.saveScans && cur.saveConsent) {
     cur.saved = store.addRecord(record);
@@ -692,6 +720,9 @@ function renderResult() {
       <p>${t(level === 'low' && out.rules.findings.some((f) => f.sev !== 'info') ? 'level_low_text_signs' : `level_${level}_text`)}</p>
     </div>
     ${out.rules.urgentEye ? `<p class="note danger">${t('urgent_eye')}</p>` : ''}
+    <div class="card next-step"><h3>${t('res_next')}</h3>${views.referralHTML(
+      record.followUp ? { kind: record.followUp.kind, days: record.followUp.kind === 'urgent' ? 3 : 14, eye: record.followUp.eye, due: record.followUp.due } : { kind: 'none' },
+    )}</div>
     <div class="card"><h3>${t('res_findings')}</h3>${findingsHTML(out.rules.findings)}</div>
     <p class="card small">${learned}</p>
     ${record.faceScanned ? `<details class="card"><summary>${t('res_measurements')}</summary>${measurementsTable(record.features, model.thresholds)}</details>` : ''}
@@ -823,6 +854,33 @@ const actions = {
     show('history');
     renderHistory();
   },
+  nav: (el) => {
+    const v = el.dataset.view;
+    if (v === 'home') {
+      actions.home();
+      return;
+    }
+    if (v === 'history') {
+      actions.history();
+      return;
+    }
+    show(v);
+    VIEW_RENDER[v]();
+  },
+  'demo-pick': (el) => views.pickPersona($('#demo'), viewCtx, el.dataset.id),
+  'demo-run': () => views.runDemo($('#demo'), viewCtx),
+  'll-add': (el) => {
+    views.learnAdd(el.dataset.kind);
+    views.renderLearn($('#learn'));
+  },
+  'fu-visited': (el) => {
+    const r = store.getRecord(el.dataset.id);
+    if (!r) return;
+    const fu = { ...views.followPlan(r), status: 'visited', visitedAt: new Date().toISOString() };
+    if (!store.updateRecord(r.id, { followUp: fu })) toast(t('storage_full'));
+    views.renderFollow($('#follow'), viewCtx);
+    renderNav();
+  },
   'toggle-lang': () => {
     settings.lang = getLang() === 'hi' ? 'en' : 'hi';
     store.setSettings({ lang: settings.lang });
@@ -879,7 +937,9 @@ const actions = {
     const form = el.closest('.card, .modal-content').querySelector('form.label-form');
     if (saveLabel(el.dataset.id, form) && el.closest('.modal-content')) {
       closeModal();
-      renderHistory();
+      if (screen === 'follow') views.renderFollow($('#follow'), viewCtx);
+      else renderHistory();
+      renderNav();
     }
   },
   'hist-label': (el) => {
