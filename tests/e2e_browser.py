@@ -162,6 +162,24 @@ def main():
                 shot(page, '04-result-lagophthalmos')
             page.click('#result [data-action="home"]')
 
+        # photo mode (used inside Claude artifacts and when the camera cannot open)
+        start_screening(page, 'PH1')
+        page.click('[data-action="photo-mode"]')
+        photos = {'baseline': 'open.png', 'gentle': 'lago_gentle.png', 'tight': 'lago_tight.png', 'brows': 'brows.png', 'smile': 'palsy_smile.png'}
+        for k, (step, img) in enumerate(photos.items()):
+            page.wait_for_selector(f'#scan .instruction[data-step="{step}"]', timeout=30000)
+            page.set_input_files('#photo-input', os.path.join(ROOT, 'tests', 'assets', img))
+            if k == 0:
+                page.wait_for_selector('#photo-msg.good', timeout=60000)
+                shot(page, '07-photo-mode')
+        page.wait_for_selector('#questions:not([hidden])', timeout=60000)
+        answer_all(page, {})
+        f = findings(page)
+        results['photo_mode'] = {'level': page.locator('#result .level').get_attribute('class').split()[-1], 'findings': f}
+        assert any('Eye not closing fully' in x and '(right side)' in x for x in f), f'photo mode lagophthalmos: {f}'
+        assert any('Weaker facial movement on one side (left side)' in x for x in f), f'photo mode palsy: {f}'
+        page.click('#result [data-action="home"]')
+
         # questions-only screening with a WHO cardinal sign
         page.click('#home [data-action="start"]')
         page.check('#c-consent')
@@ -175,7 +193,7 @@ def main():
 
         # history + learning with injected confirmed scans (numbers only)
         page.click('#home [data-action="history"]')
-        assert page.locator('#history .rec').count() == 5, 'expected 5 saved scans'
+        assert page.locator('#history .rec').count() == 6, 'expected 6 saved scans'
         page.evaluate("""() => {
           const recs = JSON.parse(localStorage.getItem('sparshscan.records.v1'));
           let s = 7; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -209,7 +227,7 @@ def main():
         with page.expect_download() as d:
             page.click('[data-action="export-csv"]')
         csv = open(d.value.path(), encoding='utf-8').read()
-        assert csv.startswith('id,createdAt,code') and csv.count('\n') >= 29, 'csv export'
+        assert csv.startswith('id,createdAt,code') and csv.count('\n') >= 30 and ',photo,' in csv, 'csv export'
         with page.expect_download() as d:
             page.click('[data-action="export-model"]')
         mdl = json.load(open(d.value.path(), encoding='utf-8'))

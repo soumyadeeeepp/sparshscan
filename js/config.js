@@ -7,9 +7,11 @@ export const APP_VERSION = '1.0.0';
 
 export const MEDIAPIPE = {
   // Vendored copy (works offline, no third-party requests at runtime).
-  bundle: './vendor/mediapipe/vision_bundle.mjs',
+  bundle: './vendor/mediapipe/vision_bundle.js',
   wasmBase: './vendor/mediapipe/wasm',
   model: './models/face_landmarker.task',
+  // Same model as base64 text, for hosts that do not serve .task files (Claude artifacts).
+  modelB64: './models/face_landmarker.task.b64.txt',
   // Fallbacks if the vendored files are missing.
   cdnBundle: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs',
   cdnWasmBase: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm',

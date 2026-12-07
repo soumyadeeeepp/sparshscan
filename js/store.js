@@ -20,9 +20,9 @@ function defaultStorage() {
     const t = '__sparsh_test__';
     globalThis.localStorage.setItem(t, '1');
     globalThis.localStorage.removeItem(t);
-    return globalThis.localStorage;
+    return { storage: globalThis.localStorage, persistent: true };
   } catch {
-    return memoryStorage();
+    return { storage: memoryStorage(), persistent: false };
   }
 }
 
@@ -33,8 +33,14 @@ export function newRecordId() {
 
 export class Store {
   constructor(storage) {
-    this.s = storage || defaultStorage();
-    this.persistent = !!storage || this.s !== undefined;
+    if (storage) {
+      this.s = storage;
+      this.persistent = true;
+    } else {
+      const d = defaultStorage();
+      this.s = d.storage;
+      this.persistent = d.persistent; // false = data is lost when the page closes
+    }
   }
   _get(key, def) {
     try {
@@ -165,12 +171,12 @@ function csvCell(v) {
 
 export function recordsToCSV(records) {
   const head = [
-    'id', 'createdAt', 'code', 'age', 'sex', 'faceScanned', 'ruleLevel', 'rulePoints', 'finalLevel', 'probability',
+    'id', 'createdAt', 'code', 'age', 'sex', 'faceScanned', 'scanMode', 'ruleLevel', 'rulePoints', 'finalLevel', 'probability',
     ...CSV_FEATURES, ...CSV_ANSWERS.map((a) => `q_${a}`),
     'label_status', 'label_source', 'label_lagophthalmos', 'label_facialWeakness', 'label_madarosis',
   ];
   const rows = records.map((r) => [
-    r.id, r.createdAt, r.code, r.age, r.sex, r.faceScanned, r.result?.ruleLevel, r.result?.rulePoints, r.result?.level, r.result?.prob,
+    r.id, r.createdAt, r.code, r.age, r.sex, r.faceScanned, r.scanMode, r.result?.ruleLevel, r.result?.rulePoints, r.result?.level, r.result?.prob,
     ...CSV_FEATURES.map((k) => r.features?.[k]),
     ...CSV_ANSWERS.map((k) => r.answers?.[k]),
     r.label?.status, r.label?.source, r.label?.signs?.lagophthalmos, r.label?.signs?.facialWeakness, r.label?.signs?.madarosis,

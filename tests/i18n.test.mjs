@@ -35,7 +35,7 @@ test('every dynamic key exists', () => {
     keys.push(`q_${q.id}`);
     for (const o of q.options) keys.push(optionKey(q, o));
   }
-  for (const s of STEPS) keys.push(`step_${s.id}`, `step_${s.id}_say`);
+  for (const s of STEPS) keys.push(`step_${s.id}`, `step_${s.id}_say`, `photo_step_${s.id}`, `photo_short_${s.id}`);
   for (const l of ['low', 'medium', 'high']) keys.push(`level_${l}`, `level_${l}_text`, `lvl_${l}`);
   for (const s of ['leprosy', 'healthy', 'other', 'unknown']) keys.push(`lab_${s}`, `lab_short_${s}`);
   for (const s of ['lagophthalmos', 'facialWeakness', 'madarosis']) keys.push(`lab_sign_${s}`);

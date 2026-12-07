@@ -10,6 +10,79 @@ import { DRAW } from './landmarks.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Draws eyes, brows and lips. */
+export function drawLandmarks(ctx, P, quality, W) {
+  ctx.lineWidth = Math.max(1.5, W / 450);
+  ctx.strokeStyle = quality && quality.ok ? 'rgba(34, 197, 94, 0.9)' : 'rgba(250, 204, 21, 0.95)';
+  const path = (poly, close) => {
+    ctx.beginPath();
+    poly.forEach((i, k) => (k ? ctx.lineTo(P[i].x, P[i].y) : ctx.moveTo(P[i].x, P[i].y)));
+    if (close) ctx.closePath();
+    ctx.stroke();
+  };
+  DRAW.eyes.forEach((p) => path(p, true));
+  DRAW.brows.forEach((p) => path(p, false));
+  DRAW.lips.forEach((p) => path(p, false));
+}
+
+/**
+ * Turns one Face Landmarker result into a measured frame.
+ * source: video or canvas the result came from; wctx/work: scratch canvas.
+ * pixels: { sclera, brows } = which pixel measurements to take (or null).
+ */
+export function analyzeFrame(res, source, W, H, wctx, work, now, pixels) {
+  if (!res || !res.faceLandmarks || !res.faceLandmarks.length) {
+    return { frame: { face: false, t: now, quality: { ok: false, pixelOk: false, issues: ['noFace'] } }, P: null };
+  }
+  const P = toPx(res.faceLandmarks[0], W, H);
+  if (work.width !== W || work.height !== H) {
+    work.width = W;
+    work.height = H;
+  }
+  const roi = analysisROI(P, W, H);
+  if (source !== work) wctx.drawImage(source, 0, 0, W, H);
+  const id = wctx.getImageData(roi.x, roi.y, roi.w, roi.h);
+  const img = { data: id.data, width: id.width, height: id.height, ox: roi.x, oy: roi.y };
+  const skin = skinReference(img, P);
+  const quality = frameQuality(P, W, H, skin, QUALITY);
+  const frame = {
+    face: true,
+    t: now,
+    ...measureGeometry(P),
+    skinLum: skin ? skin.lum : null,
+    balance: skin ? skin.balance : null,
+    quality,
+    bs: blendshapeMap(res.faceBlendshapes && res.faceBlendshapes[0] && res.faceBlendshapes[0].categories),
+  };
+  if (pixels && quality.pixelOk) {
+    if (pixels.sclera) {
+      frame.sclR = scleraFraction(img, P, 'R', skin);
+      frame.sclL = scleraFraction(img, P, 'L', skin);
+    }
+    if (pixels.brows) {
+      frame.browR = eyebrowDensity(img, P, 'R');
+      frame.browL = eyebrowDensity(img, P, 'L');
+    }
+  }
+  return { frame, P };
+}
+
+export const PIXELS_FOR_STEP = {
+  baseline: { sclera: true, brows: true },
+  gentle: { sclera: true, brows: false },
+  tight: { sclera: true, brows: false },
+  brows: { sclera: false, brows: false },
+  smile: { sclera: false, brows: false },
+};
+
+/** Photo mode: analyse one still photo (canvas) for a step. */
+export async function analyzePhoto(canvas, stepId) {
+  const lm = await loadLandmarker('IMAGE');
+  const res = lm.detect(canvas);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  return analyzeFrame(res, canvas, canvas.width, canvas.height, ctx, canvas, performance.now(), PIXELS_FOR_STEP[stepId]);
+}
+
 export class ScanSession {
   constructor({ video, canvas, facing = 'user', onFrame = () => {} }) {
     this.video = video;
@@ -63,49 +136,21 @@ export class ScanSession {
   process(res, now) {
     const W = this.video.videoWidth;
     const H = this.video.videoHeight;
-    if (!res || !res.faceLandmarks || !res.faceLandmarks.length) {
-      this.latest = { face: false, t: now, quality: { ok: false, pixelOk: false, issues: ['noFace'] } };
+    const cap = this.capture;
+    const out = analyzeFrame(res, this.video, W, H, this.wctx, this.work, now, cap ? { ...cap.pixels, brows: cap.pixels.brows && cap.count++ % 2 === 0 } : null);
+    if (!out.frame.face) {
+      this.latest = out.frame;
       this.draw(null);
       this.onFrame(this.latest);
       return;
     }
-    const P = toPx(res.faceLandmarks[0], W, H);
-    if (this.work.width !== W || this.work.height !== H) {
-      this.work.width = W;
-      this.work.height = H;
-    }
-    const roi = analysisROI(P, W, H);
-    this.wctx.drawImage(this.video, 0, 0, W, H);
-    const id = this.wctx.getImageData(roi.x, roi.y, roi.w, roi.h);
-    const img = { data: id.data, width: id.width, height: id.height, ox: roi.x, oy: roi.y };
-    const skin = skinReference(img, P);
-    const quality = frameQuality(P, W, H, skin, QUALITY);
-    const frame = {
-      face: true,
-      t: now,
-      ...measureGeometry(P),
-      skinLum: skin ? skin.lum : null,
-      balance: skin ? skin.balance : null,
-      quality,
-      bs: blendshapeMap(res.faceBlendshapes && res.faceBlendshapes[0] && res.faceBlendshapes[0].categories),
-    };
-    const cap = this.capture;
-    if (cap && quality.pixelOk) {
-      if (cap.pixels.sclera) {
-        frame.sclR = scleraFraction(img, P, 'R', skin);
-        frame.sclL = scleraFraction(img, P, 'L', skin);
-      }
-      if (cap.pixels.brows && cap.count++ % 2 === 0) {
-        frame.browR = eyebrowDensity(img, P, 'R');
-        frame.browL = eyebrowDensity(img, P, 'L');
-      }
-    }
-    if (cap && quality.ok) {
+    const { frame, P } = out;
+    if (cap && frame.quality.ok) {
       cap.series.push(frame);
       if (now - cap.start >= cap.settleMs) cap.frames.push(frame);
     }
     this.latest = frame;
-    this.draw(P, quality);
+    this.draw(P, frame.quality);
     this.onFrame(frame);
   }
 
@@ -117,18 +162,7 @@ export class ScanSession {
     if (c.height !== H) c.height = H;
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, W, H);
-    if (!P) return;
-    ctx.lineWidth = Math.max(1.5, W / 450);
-    ctx.strokeStyle = quality && quality.ok ? 'rgba(34, 197, 94, 0.9)' : 'rgba(250, 204, 21, 0.95)';
-    const path = (poly, close) => {
-      ctx.beginPath();
-      poly.forEach((i, k) => (k ? ctx.lineTo(P[i].x, P[i].y) : ctx.moveTo(P[i].x, P[i].y)));
-      if (close) ctx.closePath();
-      ctx.stroke();
-    };
-    DRAW.eyes.forEach((p) => path(p, true));
-    DRAW.brows.forEach((p) => path(p, false));
-    DRAW.lips.forEach((p) => path(p, false));
+    if (P) drawLandmarks(ctx, P, quality, W);
   }
 
   /** Resolves true once the face has been in good position for ~0.6 s (or false after maxMs). */
@@ -156,7 +190,7 @@ export class ScanSession {
         frames: [],
         series: [],
         count: 0,
-        pixels: { sclera: ['baseline', 'gentle', 'tight'].includes(step.id), brows: step.id === 'baseline' },
+        pixels: PIXELS_FOR_STEP[step.id],
       };
       setTimeout(() => {
         const c = this.capture;

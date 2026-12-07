@@ -12,6 +12,10 @@ Existing leprosy AI tools look only at **skin patches**. SparshScan also checks 
 | **Weakness on one side of the face** (facial nerve) | Compares left vs right movement during a smile and an eyebrow raise |
 | **Loss of the outer eyebrows** (madarosis) | Measures hair density in the outer third of each eyebrow compared with the inner third |
 
+**Two ways to scan:**
+* **Live video** (best): a 40-second guided scan with voice instructions. Works on GitHub Pages or `localhost`.
+* **5 photos**: one photo per step, taken by a helper or as a selfie. Works anywhere a live camera is blocked, including when the app runs as a Claude artifact page. Photos are analysed in memory and never stored.
+
 It then asks guided questions built around the **WHO cardinal signs**, including a cotton-wisp **touch test** on skin patches. It also asks about things that cause false alarms (threaded eyebrows, past Bell's palsy) and gives a **Low / Medium / High** result with clear next steps in **English or Hindi**, with voice instructions.
 
 ### It learns from every confirmed scan
@@ -23,11 +27,7 @@ It then asks guided questions built around the **WHO cardinal signs**, including
 
 ## Screenshots
 
-| Scan | Result | Learning |
-|---|---|---|
-| ![scan](docs/screenshots/02-scan.png) | ![result](docs/screenshots/04-result-lagophthalmos.png) | ![history](docs/screenshots/05-history.png) |
-
-*(Screenshots use a synthetic face rendered from MediaPipe's canonical 3D face model, not a real person.)*
+Run `python tests/e2e_browser.py --shots` to save screenshots of every screen to `docs/screenshots/`. They use a synthetic face rendered from MediaPipe's canonical 3D face model, not a real person.
 
 ## How it works
 
@@ -43,7 +43,7 @@ flowchart LR
   G -->|retrain| E
 ```
 
-* **Face landmarks**: [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) (Apache 2.0), vendored in `vendor/` and `models/` so the app works **without internet** after it loads.
+* **Face landmarks**: [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) (Apache 2.0). By default it loads from jsDelivr and Google's model storage. Run `tools/fetch_vendor.sh` once to keep copies in `vendor/` and `models/` so the app works **without internet**.
 * **Measurements**: `js/metrics.js` and `js/features.js`. They are robust to head movement and distance because every movement is measured in a face-aligned frame (unit = eye-to-eye distance).
 * **Detectors and rules**: `js/scoring.js`.
 * **Learning**: `js/learner.js`. Two things are learned:
@@ -84,16 +84,18 @@ Every phone that opens the app then starts from the improved model.
 ```bash
 npm test                         # 37 unit tests (Node 18+, no dependencies)
 pip install playwright && python -m playwright install chromium
+python tests/synthetic/make_assets.py   # creates the synthetic test faces
 python tests/e2e_browser.py      # full browser test with the real MediaPipe model
 ```
-The browser test feeds the app **synthetic faces** (rendered from MediaPipe's canonical face mesh by `tests/synthetic/render_face.py`) for a healthy face, an eye that does not close, one-sided facial weakness and outer eyebrow loss. It checks that each one is detected through the real camera pipeline.
+Create the test faces first with `python tests/synthetic/make_assets.py` (needs `numpy` and `pillow`). The browser test feeds the app these **synthetic faces** (rendered from MediaPipe's canonical face mesh by `tests/synthetic/render_face.py`) for a healthy face, an eye that does not close, one-sided facial weakness and outer eyebrow loss. It checks that each one is detected through the real camera pipeline.
 
 ## Project structure
 
 ```
 index.html, css/            app shell and styles
 js/app.js                   screens and flow
-js/scan.js, js/camera.js    camera + MediaPipe + 5-step scan protocol
+js/scan.js, js/camera.js    camera + MediaPipe + 5-step scan protocol (video and photo mode)
+js/platform.js              downloads, dialogs and photo loading (works inside Claude artifacts too)
 js/metrics.js               pure measurement functions
 js/features.js              per-step summaries -> features
 js/scoring.js               sign detectors + expert rules
@@ -105,7 +107,10 @@ model/model.json            shared starting model (numbers only)
 tools/train_model.mjs       train the shared model from data exports
 tools/brazil_dataset_summary.py   summarise the public Brazilian clinical dataset
 docs/                       testing protocol, data sources, screenshots
-vendor/, models/            MediaPipe Tasks Vision 1.2.3 + face_landmarker.task (Apache 2.0)
+tools/fetch_vendor.sh       optional: download MediaPipe for offline use
+vendor/, models/            (after fetch_vendor.sh) MediaPipe Tasks Vision 1.2.3 + face_landmarker.task (Apache 2.0)
+                            (hosts that cannot serve .task files can use a base64 copy:
+                             base64 -w0 models/face_landmarker.task > models/face_landmarker.task.b64.txt)
 tests/                      unit tests, browser test, synthetic faces
 ```
 

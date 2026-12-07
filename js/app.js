@@ -4,11 +4,12 @@ import { t, setLang, getLang } from './i18n.js';
 import { Store, newRecordId, recordsToCSV } from './store.js';
 import { defaultModel, isValidModel, retrain, assess, totalLabelled } from './learner.js';
 import { visibleQuestions, optionKey, cleanAnswers } from './questions.js';
-import { ScanSession } from './scan.js';
-import { computeFeatures } from './features.js';
+import { ScanSession, analyzePhoto, drawLandmarks } from './scan.js';
+import { computeFeatures, summarizeStep, validateStep } from './features.js';
+import { saveFile, confirmDialog, inArtifact, loadImageFile } from './platform.js';
 import { isAbnormal } from './scoring.js';
 import * as voice from './voice.js';
-import { DEFAULT_THRESHOLDS, LEARNING, APP_VERSION, STEPS } from './config.js';
+import { DEFAULT_THRESHOLDS, LEARNING, APP_VERSION, STEPS, MAX_STEP_RETRIES } from './config.js';
 
 const store = new Store();
 let settings = store.settings();
@@ -110,17 +111,13 @@ function closeModal() {
   $('#modal-body').innerHTML = '';
 }
 
-function download(name, text, mime = 'application/json') {
-  const blob = new Blob([text], { type: mime });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(a.href);
-    a.remove();
-  }, 1000);
+async function download(name, text, mime = 'application/json') {
+  try {
+    const ok = await saveFile(name, text, mime);
+    if (!ok) toast(t('save_failed'));
+  } catch {
+    toast(t('save_failed'));
+  }
 }
 
 function renderHeader() {
@@ -134,6 +131,7 @@ function rerender() {
   renderHeader();
   const r = { home: renderHome, consent: renderConsent, questions: renderQuestion, result: renderResult, history: renderHistory }[screen];
   if (r) r();
+  else if (screen === 'scan' && cur && cur.photo) renderPhotoStep();
 }
 
 // ---------------------------------------------------------------- home
@@ -157,6 +155,7 @@ function renderHome() {
       <label class="check"><input type="checkbox" id="set-voice" ${settings.voice ? 'checked' : ''}> ${t('voice_label')}</label>
     </div>
     <div class="card small">${modelStatusHTML()}</div>
+    ${store.persistent ? '' : `<p class="note warn small">${t('storage_temp')}</p>`}
     <p class="muted small">${t('privacy_note')}</p>
     <p class="muted small center">v${APP_VERSION}</p>`;
   $('#set-lang').value = getLang();
@@ -239,7 +238,8 @@ function renderScan() {
     <div class="row">
       <button class="btn primary" data-action="scan-start" id="btn-scan" disabled>${t('btn_start_scan')}</button>
       <button class="btn" data-action="scan-skip" id="btn-skip">${t('btn_skip_scan')}</button>
-    </div>`;
+    </div>
+    <button class="btn small ghost" data-action="photo-mode">${t('btn_photo_mode')}</button>`;
   $('#facing').value = mirror ? 'user' : 'environment';
 }
 
@@ -275,8 +275,12 @@ async function startSession() {
   } catch (e) {
     const camErr = ['NotAllowedError', 'NotFoundError', 'NotReadableError', 'OverconstrainedError', 'SecurityError'].includes(e && e.name) ||
       (e && e.message === 'no-camera-api');
-    setStatus(t(camErr ? 'camera_failed' : 'model_failed'), 'error');
     console.warn('scan init failed', e);
+    if (camErr && screen === 'scan') {
+      startPhotoScan(true);
+      return;
+    }
+    setStatus(t(camErr ? 'camera_failed' : 'model_failed'), 'error');
   }
 }
 
@@ -376,6 +380,155 @@ async function runScan() {
   renderQuestion();
 }
 
+// ---------------------------------------------------------------- photo mode
+// Used where live video is not possible (inside a Claude artifact, or when
+// the camera cannot be opened): 5 still photos, one per step. Photos are
+// analysed in memory and never stored.
+function startPhotoScan(auto) {
+  stopSession();
+  cur.scanMode = 'photo';
+  cur.photo = { i: 0, tries: 0, results: {}, auto };
+  if (!settings.photoFacing) settings.photoFacing = 'environment';
+  renderPhotoStep();
+}
+
+function renderPhotoStep() {
+  const ph = cur.photo;
+  const step = STEPS[ph.i];
+  const capture = settings.photoFacing === 'user' ? 'user' : 'environment';
+  $('#scan').innerHTML = `
+    <h2>${t('photo_title')}</h2>
+    ${ph.auto ? `<p class="note warn small">${t('photo_auto')}</p>` : ''}
+    <p class="muted small">${t('photo_intro')}</p>
+    <div id="progress" class="progress">${STEPS.map(() => '<span class="dot"></span>').join('')}</div>
+    <p class="muted small center">${t('step_count', { i: ph.i + 1, n: STEPS.length })}</p>
+    <div class="instruction" data-step="${step.id}">${t(`photo_short_${step.id}`)}</div>
+    <p class="center">${t(`photo_step_${step.id}`)}</p>
+    <div class="photo-wrap" id="photo-wrap" hidden><canvas id="photo-canvas"></canvas></div>
+    <div id="photo-msg" class="quality" hidden></div>
+    <div id="scan-ask" class="ask" hidden></div>
+    <label class="btn primary big file-btn">${t('photo_take')}
+      <input type="file" id="photo-input" class="visually-hidden" accept="image/*" capture="${capture}">
+    </label>
+    <label class="btn small ghost file-btn">${t('photo_gallery')}
+      <input type="file" id="photo-input-gallery" class="visually-hidden" accept="image/*">
+    </label>
+    <label class="camera-select">${t('photo_who')}
+      <select id="photo-facing">
+        <option value="environment">${t('photo_helper')}</option>
+        <option value="user">${t('photo_self')}</option>
+      </select>
+    </label>
+    <div class="row">
+      ${ph.i > 0 ? `<button class="btn" data-action="photo-back">${t('btn_back')}</button>` : ''}
+      <button class="btn" data-action="scan-skip">${t('btn_skip_scan')}</button>
+    </div>`;
+  $('#photo-facing').value = capture;
+  renderProgress(ph.i);
+  say(`photo_step_${step.id}`);
+}
+
+function photoMessage(text, cls) {
+  const m = $('#photo-msg');
+  if (!m) return;
+  m.hidden = false;
+  m.textContent = text;
+  m.className = `quality ${cls}`;
+}
+
+function showPhoto(canvas, P, quality) {
+  const wrap = $('#photo-wrap');
+  const c = $('#photo-canvas');
+  if (!wrap || !c) return;
+  c.width = canvas.width;
+  c.height = canvas.height;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(canvas, 0, 0);
+  if (P) drawLandmarks(ctx, P, quality, canvas.width);
+  wrap.hidden = false;
+}
+
+function askEyesClosedPhoto() {
+  return new Promise((resolve) => {
+    const a = $('#scan-ask');
+    a.hidden = false;
+    a.innerHTML = `<p>${t('ask_eyes_closed')}</p>
+      <button class="btn" data-ans="tried">${t('ask_eyes_tried')}</button>
+      <button class="btn" data-ans="redo">${t('ask_eyes_redo')}</button>`;
+    a.onclick = (e) => {
+      const b = e.target.closest('[data-ans]');
+      if (!b) return;
+      a.hidden = true;
+      a.innerHTML = '';
+      resolve(b.dataset.ans);
+    };
+  });
+}
+
+async function handlePhoto(file) {
+  const ph = cur.photo;
+  const step = STEPS[ph.i];
+  photoMessage(t('photo_analysing'), 'warn');
+  let canvas;
+  let out;
+  try {
+    canvas = await loadImageFile(file);
+    out = await analyzePhoto(canvas, step.id);
+  } catch (e) {
+    console.warn('photo analysis failed', e);
+    const msg = String((e && e.message) || e);
+    const key = /activeTexture|WebGL|webgl|GL context/.test(msg) ? 'photo_engine_failed' : /fetch|Failed to load/.test(msg) ? 'model_failed' : 'photo_failed';
+    photoMessage(t(key), 'bad');
+    return;
+  }
+  const { frame, P } = out;
+  showPhoto(canvas, P, frame.quality);
+  canvas.width = 0; // free memory; the photo is not kept
+  if (!frame.face) {
+    photoMessage(t('photo_retake', { reason: t('q_noFace') }), 'bad');
+    return;
+  }
+  if (!frame.quality.ok) {
+    photoMessage(t('photo_retake', { reason: t(`q_${frame.quality.issues[0]}`) }), 'bad');
+    return;
+  }
+  const summary = summarizeStep(step.id, [frame], [frame], null);
+  const check = validateStep(step.id, summary, ph.results.baseline || null, 1);
+  if (!check.ok) {
+    ph.tries++;
+    if (check.reason === 'eyesOpen') {
+      const ans = await askEyesClosedPhoto();
+      if (ans !== 'tried') {
+        photoMessage(t('photo_retake', { reason: t('ask_eyes_redo') }), 'bad');
+        return;
+      }
+      summary.operatorConfirmedTried = true;
+    } else if (ph.tries <= MAX_STEP_RETRIES) {
+      photoMessage(t(`retry_${check.reason}`), 'bad');
+      say(`retry_${check.reason}`);
+      return;
+    }
+  }
+  ph.results[step.id] = summary;
+  photoMessage(frame.quality.pixelOk ? t('photo_ok') : `${t('photo_ok')} ${t('q_uneven')}`, frame.quality.pixelOk ? 'good' : 'warn');
+  await sleep(900);
+  ph.i++;
+  ph.tries = 0;
+  if (ph.i < STEPS.length) {
+    renderPhotoStep();
+    return;
+  }
+  const results = Object.fromEntries(STEPS.map((s2) => [s2.id, ph.results[s2.id] || null]));
+  cur.steps = results;
+  cur.features = computeFeatures(results);
+  cur.faceScanned = true;
+  delete cur.photo;
+  await say('scan_done');
+  cur.qIndex = 0;
+  show('questions');
+  renderQuestion();
+}
+
 // ---------------------------------------------------------------- questions
 function renderQuestion() {
   if (!cur) return;
@@ -416,6 +569,7 @@ function finish() {
     age: cur.age,
     sex: cur.sex,
     faceScanned: !!cur.faceScanned,
+    scanMode: cur.faceScanned ? cur.scanMode || 'video' : null,
     features: cur.features || { measured: {} },
     answers: cur.answers,
     label: null,
@@ -626,6 +780,7 @@ function renderHistory() {
     .join('');
   $('#history').innerHTML = `
     <h2>${t('hist_title')}</h2>
+    ${store.persistent ? '' : `<p class="note warn small">${t('storage_temp')}</p>`}
     <div class="card"><h3>${t('hist_model')}</h3>${modelStatusHTML()}</div>
     <div class="card"><h3>${t('hist_eval')}</h3>${evalHTML(model.evaluation)}</div>
     <details class="card"><summary>${t('hist_thresholds')}</summary>${thresholdTable(model.thresholds)}</details>
@@ -678,8 +833,19 @@ const actions = {
     if (!readConsent()) return;
     voice.unlockAudio();
     show('scan');
+    if (inArtifact() || !navigator.mediaDevices?.getUserMedia) {
+      startPhotoScan(true);
+      return;
+    }
     renderScan();
     startSession();
+  },
+  'photo-mode': () => startPhotoScan(false),
+  'photo-back': () => {
+    if (!cur.photo || cur.photo.i === 0) return;
+    cur.photo.i--;
+    cur.photo.tries = 0;
+    renderPhotoStep();
   },
   'scan-start': () => runScan(),
   'scan-stop': () => {
@@ -688,6 +854,7 @@ const actions = {
   },
   'scan-skip': () => {
     stopSession();
+    delete cur.photo;
     cur.faceScanned = false;
     cur.features = { measured: {} };
     cur.qIndex = 0;
@@ -728,8 +895,8 @@ const actions = {
       </div>`);
   },
   'modal-close': () => closeModal(),
-  'hist-delete': (el) => {
-    if (!window.confirm(t('confirm_delete_one'))) return;
+  'hist-delete': async (el) => {
+    if (!(await confirmDialog(t('confirm_delete_one'), t('btn_delete'), t('btn_cancel')))) return;
     store.deleteRecord(el.dataset.id);
     relearn();
     renderHistory();
@@ -745,15 +912,15 @@ const actions = {
   },
   'import-data': () => $('#file-data').click(),
   'import-model': () => $('#file-model').click(),
-  'reset-model': () => {
-    if (!window.confirm(t('confirm_reset_model'))) return;
+  'reset-model': async () => {
+    if (!(await confirmDialog(t('confirm_reset_model'), t('btn_reset_model'), t('btn_cancel')))) return;
     store.clearPriorOverride();
     store.clearModel();
     relearn();
     renderHistory();
   },
-  'delete-all': () => {
-    if (!window.confirm(t('confirm_delete_all'))) return;
+  'delete-all': async () => {
+    if (!(await confirmDialog(t('confirm_delete_all'), t('btn_delete_all'), t('btn_cancel')))) return;
     store.clearRecords();
     relearn();
     renderHistory();
@@ -803,6 +970,15 @@ function bindGlobal() {
           setStatus(t('camera_failed'), 'error');
         }
       }
+    } else if (el.id === 'photo-input' || el.id === 'photo-input-gallery') {
+      const f = el.files && el.files[0];
+      el.value = '';
+      if (f && cur && cur.photo) await handlePhoto(f);
+    } else if (el.id === 'photo-facing') {
+      settings.photoFacing = el.value;
+      store.setSettings({ photoFacing: el.value });
+      const inp = $('#photo-input');
+      if (inp) inp.setAttribute('capture', el.value);
     } else if (el.id === 'file-data') {
       const obj = await readFile(el);
       try {

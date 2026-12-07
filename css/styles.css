@@ -117,6 +117,15 @@ legend { font-weight: 600; padding: 0 4px; }
 .ask .btn { display: block; width: 100%; }
 .camera-select { margin-top: 10px; }
 
+/* photo mode */
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.file-btn { position: relative; text-align: center; }
+label.btn.file-btn { display: block; }
+.photo-wrap { border-radius: var(--radius); overflow: hidden; background: #111; margin: 8px 0; }
+.photo-wrap canvas { display: block; width: 100%; height: auto; }
+.confirm-msg { font-size: 1.1rem; font-weight: 600; }
+.btn.danger-fill { background: var(--high); border-color: var(--high); color: #fff; }
+
 /* questions */
 .bar { height: 8px; background: var(--line); border-radius: 8px; overflow: hidden; }
 .bar > div { height: 100%; background: var(--brand); }
