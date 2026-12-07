@@ -163,7 +163,7 @@ function renderHeader() {
   document.title = `${t('app_name')}`;
   const credit = $('#credit');
   if (credit) {
-    credit.innerHTML = `${t('credit_made_by', { name: `<a href="https://github.com/soumyadeeeepp" target="_blank" rel="noopener">${t('author_name')}</a>` })} · <a href="https://www.linkedin.com/in/soumyadeep-ghosh-209221429" target="_blank" rel="noopener">LinkedIn</a>`;
+    credit.innerHTML = `${t('credit_made_by', { name: `<a href="https://github.com/soumyadeeeepp" target="_blank" rel="noopener">${t('author_name')}</a>` })}`;
   }
 }
 

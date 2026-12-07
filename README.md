@@ -3,11 +3,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/soumyadeeeepp"><img alt="Made by Soumyadeep Ghosh" src="https://img.shields.io/badge/made%20by-Soumyadeep%20Ghosh-0f766e?style=for-the-badge&logo=github"></a>
-  <img alt="Built with Claude" src="https://img.shields.io/badge/built%20with-Claude-D97757?style=for-the-badge&logo=claude&logoColor=white">
-</p>
-
-<p align="center">
   <img alt="Runs on the device" src="https://img.shields.io/badge/runs-on%20the%20device-0f766e">
   <img alt="Works offline" src="https://img.shields.io/badge/works-offline-0f766e">
   <img alt="English and Hindi" src="https://img.shields.io/badge/language-English%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80-0f766e">
@@ -169,15 +164,7 @@ See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). In short: as of December 2026 
 
 ## Credits
 
-**Soumyadeep Ghosh** created SparshScan. He is an engineering student at SRM KTR and the founder of Manual Solutions, from Kolkata, West Bengal.
-
-He built it together with **Claude**, an AI assistant made by Anthropic. Soumyadeep chose the problem, directed the project and runs the testing with real people; Claude helped with the research, design and code.
-
-<p>
-  <a href="https://github.com/soumyadeeeepp"><img src="https://img.shields.io/badge/GitHub-soumyadeeeepp-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"></a>
-  <a href="https://www.linkedin.com/in/soumyadeep-ghosh-209221429"><img src="https://img.shields.io/badge/LinkedIn-Connect-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"></a>
-  <a href="mailto:soumyadeep.swapna@gmail.com"><img src="https://img.shields.io/badge/Email-Say%20hi-EA4335?style=for-the-badge&logo=gmail&logoColor=white" alt="Email"></a>
-</p>
+Made by [Soumyadeep Ghosh](https://github.com/soumyadeeeepp) with Claude (Anthropic).
 
 ## License
 
