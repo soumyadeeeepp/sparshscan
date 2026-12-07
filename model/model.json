@@ -1,0 +1,172 @@
+{
+  "format": "sparshscan-model",
+  "version": 1,
+  "appVersion": "1.0.0",
+  "createdAt": "2026-12-07T05:22:00.692Z",
+  "source": "default",
+  "thresholds": {
+    "closeGentleWorst": {
+      "value": 0.55,
+      "dir": "above",
+      "scale": 0.15,
+      "sign": "lagophthalmos",
+      "learned": null
+    },
+    "closeGentleAsym": {
+      "value": 0.22,
+      "dir": "above",
+      "scale": 0.1,
+      "sign": "lagophthalmos",
+      "learned": null
+    },
+    "scleraWorst": {
+      "value": 0.08,
+      "dir": "above",
+      "scale": 0.08,
+      "sign": "lagophthalmos",
+      "learned": null
+    },
+    "blinkScoreMin": {
+      "value": 0.35,
+      "dir": "below",
+      "scale": 0.15,
+      "sign": "lagophthalmos",
+      "learned": null
+    },
+    "closeTightWorst": {
+      "value": 0.45,
+      "dir": "above",
+      "scale": 0.15,
+      "sign": "lagophthalmos",
+      "learned": null
+    },
+    "smileAsym": {
+      "value": 0.35,
+      "dir": "above",
+      "scale": 0.15,
+      "sign": "facialWeakness",
+      "learned": null
+    },
+    "browAsym": {
+      "value": 0.45,
+      "dir": "above",
+      "scale": 0.15,
+      "sign": "facialWeakness",
+      "learned": null
+    },
+    "browOIMin": {
+      "value": 0.45,
+      "dir": "below",
+      "scale": 0.2,
+      "sign": "madarosis",
+      "learned": null
+    }
+  },
+  "norm": {
+    "closeGentleWorst": {
+      "value": 0.55,
+      "dir": "above",
+      "scale": 0.15,
+      "sign": "lagophthalmos"
+    },
+    "closeGentleAsym": {
+      "value": 0.22,
+      "dir": "above",
+      "scale": 0.1,
+      "sign": "lagophthalmos"
+    },
+    "scleraWorst": {
+      "value": 0.08,
+      "dir": "above",
+      "scale": 0.08,
+      "sign": "lagophthalmos"
+    },
+    "blinkScoreMin": {
+      "value": 0.35,
+      "dir": "below",
+      "scale": 0.15,
+      "sign": "lagophthalmos"
+    },
+    "closeTightWorst": {
+      "value": 0.45,
+      "dir": "above",
+      "scale": 0.15,
+      "sign": "lagophthalmos"
+    },
+    "smileAsym": {
+      "value": 0.35,
+      "dir": "above",
+      "scale": 0.15,
+      "sign": "facialWeakness"
+    },
+    "browAsym": {
+      "value": 0.45,
+      "dir": "above",
+      "scale": 0.15,
+      "sign": "facialWeakness"
+    },
+    "browOIMin": {
+      "value": 0.45,
+      "dir": "below",
+      "scale": 0.2,
+      "sign": "madarosis"
+    }
+  },
+  "lr": {
+    "features": [
+      "closeGentleWorst",
+      "closeGentleAsym",
+      "scleraWorst",
+      "blinkScoreMin",
+      "closeTightWorst",
+      "smileAsym",
+      "browAsym",
+      "browOIMin",
+      "q_patchNoSensation",
+      "q_patchReduced",
+      "q_numbness",
+      "q_weakness",
+      "q_painlessWounds",
+      "q_nerveThick",
+      "q_nodules",
+      "q_nasal",
+      "q_eyeSymptoms",
+      "q_contact"
+    ],
+    "weights": [
+      0.5,
+      0.4,
+      0.4,
+      0.3,
+      0.3,
+      0.5,
+      0.4,
+      0.35,
+      3.3000000000000003,
+      1.6500000000000001,
+      1.1,
+      1.1,
+      1.1,
+      1.6500000000000001,
+      1.1,
+      0.55,
+      0.55,
+      0.55
+    ],
+    "bias": -3
+  },
+  "trainedOn": {
+    "labelled": 0,
+    "pos": 0,
+    "neg": 0,
+    "priorLabelled": 0
+  },
+  "active": false,
+  "evaluation": {
+    "n": 0,
+    "pos": 0,
+    "neg": 0,
+    "method": null,
+    "insufficient": true
+  }
+}

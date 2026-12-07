@@ -1,0 +1,10 @@
+# Health data must never be committed
+private-data/
+sparshscan-data-*.json
+sparshscan-data-*.csv
+
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

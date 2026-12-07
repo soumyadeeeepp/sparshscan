@@ -1,0 +1,237 @@
+"""End-to-end test in a real browser (headless Chromium + Playwright).
+
+The camera is replaced by a canvas that shows SYNTHETIC faces rendered from
+MediaPipe's canonical face mesh (tests/assets/*.png, made by
+tests/synthetic/render_face.py). No real person's face is used.
+
+The real app, the real MediaPipe model and the real scan protocol run; the
+test only swaps the picture when the app asks for the next step.
+
+    pip install playwright && python -m playwright install chromium
+    python tests/e2e_browser.py            # add --shots to save screenshots
+"""
+import functools
+import http.server
+import json
+import os
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORT = 8765
+SHOTS = '--shots' in sys.argv
+SHOT_DIR = os.path.join(ROOT, 'docs', 'screenshots')
+
+INIT = r"""
+(() => {
+  localStorage.setItem('sparshscan.settings.v1', JSON.stringify({ voice: false, lang: 'en', saveScans: true }));
+  const imgs = {};
+  window.__faceMap = { baseline: 'open.png', gentle: 'gentle.png', tight: 'tight.png', brows: 'brows.png', smile: 'smile.png' };
+  let current = 'open.png';
+  const load = (n) => imgs[n] || (imgs[n] = Object.assign(new Image(), { src: 'tests/assets/' + n }));
+  Object.values(window.__faceMap).forEach(load);
+  const canvas = document.createElement('canvas'); // offscreen 'camera'
+  canvas.width = 640; canvas.height = 480;
+  const ctx = canvas.getContext('2d');
+  setInterval(() => {
+    const im = load(current);
+    if (im.complete && im.naturalWidth) ctx.drawImage(im, 0, 0, 640, 480);
+  }, 33);
+  navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(30);
+  window.__setFaces = (m) => { window.__faceMap = { ...window.__faceMap, ...m }; Object.values(window.__faceMap).forEach(load); current = window.__faceMap.baseline; };
+  document.addEventListener('DOMContentLoaded', () => {
+    new MutationObserver(() => {
+      const el = document.getElementById('instruction');
+      if (el && el.dataset.step && window.__faceMap[el.dataset.step]) current = window.__faceMap[el.dataset.step];
+    }).observe(document.body, { subtree: true, attributes: true, childList: true, characterData: true });
+  });
+})();
+"""
+
+
+def serve():
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a, **k):
+            pass
+
+    handler = functools.partial(Quiet, directory=ROOT)
+    httpd = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd
+
+
+def shot(page, name):
+    if SHOTS:
+        os.makedirs(SHOT_DIR, exist_ok=True)
+        page.screenshot(path=os.path.join(SHOT_DIR, f'{name}.png'), full_page=True)
+
+
+def answer_all(page, answers):
+    """answers: dict question-id -> option value; unanswered -> 'no'."""
+    for _ in range(20):
+        if page.locator('#result').is_visible():
+            return
+        btns = page.locator('#questions [data-action="answer"]')
+        btns.first.wait_for(state='visible', timeout=10000)
+        qid = btns.first.get_attribute('data-q')
+        val = answers.get(qid, 'no')
+        page.click(f'#questions [data-action="answer"][data-q="{qid}"][data-v="{val}"]')
+        page.wait_for_timeout(60)
+    raise AssertionError('questionnaire did not finish')
+
+
+def start_screening(page, code):
+    page.click('#home [data-action="start"]')
+    page.fill('#c-code', code)
+    page.fill('#c-age', '34')
+    page.check('#c-consent')
+    page.click('[data-action="consent-continue"]')
+    page.wait_for_selector('#btn-scan:not([disabled])', timeout=90000)
+
+
+def run_scan(page, faces):
+    page.evaluate('m => window.__setFaces(m)', faces)
+    page.wait_for_timeout(1500)
+    page.click('#btn-scan')
+    page.wait_for_selector('#questions:not([hidden])', timeout=180000)
+
+
+def findings(page):
+    return [li.inner_text() for li in page.locator('#result .findings li').all()]
+
+
+def main():
+    httpd = serve()
+    errors = []
+    results = {}
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+        ctx = browser.new_context(viewport={'width': 430, 'height': 900}, device_scale_factor=1)
+        ctx.add_init_script(INIT)
+        page = ctx.new_page()
+        page.on('pageerror', lambda e: errors.append(f'pageerror: {e}'))
+        page.on('console', lambda m: errors.append(f'console.{m.type}: {m.text}') if m.type == 'error' else None)
+        page.on('dialog', lambda d: d.accept())
+        page.goto(f'http://127.0.0.1:{PORT}/index.html')
+        page.wait_for_selector('#home h1')
+        shot(page, '01-home')
+
+        # consent is required
+        page.click('#home [data-action="start"]')
+        page.click('[data-action="consent-continue"]')
+        assert page.locator('#c-error').is_visible(), 'consent error not shown'
+        page.click('#consent [data-action="home"]')
+
+        scenarios = [
+            ('healthy', {}, {}, []),
+            ('lagophthalmos', {'gentle': 'lago_gentle.png', 'tight': 'lago_tight.png'}, {}, ['Eye not closing fully']),
+            ('palsy', {'brows': 'palsy_brows.png', 'smile': 'palsy_smile.png'}, {}, ['Weaker facial movement on one side (left side)']),
+            ('madarosis', {'baseline': 'madarosis_open.png'}, {}, ['outer eyebrows on both sides']),
+        ]
+        for i, (name, faces, answers, expect) in enumerate(scenarios):
+            start_screening(page, f'T{i + 1:02d}')
+            if i == 0:
+                page.wait_for_timeout(1200)
+                shot(page, '02-scan')
+            run_scan(page, {'baseline': 'open.png', 'gentle': 'gentle.png', 'tight': 'tight.png', 'brows': 'brows.png', 'smile': 'smile.png', **faces})
+            answer_all(page, answers)
+            page.wait_for_selector('#result .level')
+            level = page.locator('#result .level').get_attribute('class').split()[-1]
+            f = findings(page)
+            results[name] = {'level': level, 'findings': f}
+            feats = page.evaluate("() => { const r = JSON.parse(localStorage.getItem('sparshscan.records.v1')); return r[r.length - 1].features; }")
+            results[name]['features'] = {k: feats.get(k) for k in ('scleraWorst', 'closeGentleWorst', 'blinkScoreMin', 'smileAsym', 'browAsym', 'browOIMin')}
+            for e in expect:
+                assert any(e in x for x in f), f'{name}: expected finding "{e}", got {f}; features {results[name]["features"]}'
+            if name in ('lagophthalmos', 'palsy', 'madarosis'):
+                assert level == 'medium', f'{name}: expected medium, got {level}'
+            if name == 'healthy':
+                assert level == 'low', f'healthy got {level}: {f}'
+                page.click('#result details summary')
+                shot(page, '03-result-healthy')
+                page.check('#label-card input[name="lab-status"][value="healthy"]')
+                page.check('#label-card input[name="lab-source"][value="health_worker"]')
+                page.click('#label-card [data-action="save-label"]')
+                page.wait_for_selector('#toast:not([hidden])')
+                results['toast'] = page.inner_text('#toast')
+            if name == 'lagophthalmos':
+                assert 'right side' in ' '.join(f), f'side wrong: {f}'
+                assert page.locator('#result .note.danger').count() == 1, 'urgent eye warning missing'
+                shot(page, '04-result-lagophthalmos')
+            page.click('#result [data-action="home"]')
+
+        # questions-only screening with a WHO cardinal sign
+        page.click('#home [data-action="start"]')
+        page.check('#c-consent')
+        page.click('[data-action="consent-continue"]')
+        page.click('#btn-skip')
+        answer_all(page, {'patch': 'yes', 'patchSensation': 'none'})
+        lvl = page.locator('#result .level').get_attribute('class').split()[-1]
+        assert lvl == 'high', f'cardinal sign should be high, got {lvl}'
+        results['cardinal'] = {'level': lvl, 'findings': findings(page)}
+        page.click('#result [data-action="home"]')
+
+        # history + learning with injected confirmed scans (numbers only)
+        page.click('#home [data-action="history"]')
+        assert page.locator('#history .rec').count() == 5, 'expected 5 saved scans'
+        page.evaluate("""() => {
+          const recs = JSON.parse(localStorage.getItem('sparshscan.records.v1'));
+          let s = 7; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+          for (let i = 0; i < 16; i++) recs.push({ id: 'h' + i, createdAt: '2026-12-07T09:00:00Z', faceScanned: true,
+            features: { scleraWorst: 0.02 * rnd(), closeGentleWorst: 0.15 + 0.1 * rnd(), smileAsym: 0.15 * rnd(), browOIMin: 0.6 + 0.3 * rnd(), browRefOk: true },
+            answers: { patch: 'no' }, result: { level: 'low' }, label: { status: 'healthy', signs: {} } });
+          for (let i = 0; i < 8; i++) recs.push({ id: 'p' + i, createdAt: '2026-12-07T09:00:00Z', faceScanned: true,
+            features: { scleraWorst: 0.2 + 0.2 * rnd(), closeGentleWorst: 0.2, smileAsym: 0.2, browOIMin: 0.3, browRefOk: true },
+            answers: { patch: 'yes', patchSensation: i % 2 ? 'reduced' : 'normal', numbness: 'yes' }, result: { level: 'medium' },
+            label: { status: 'leprosy', signs: { lagophthalmos: true } } });
+          localStorage.setItem('sparshscan.records.v1', JSON.stringify(recs));
+        }""")
+        page.reload()
+        page.wait_for_selector('#home h1')
+        page.click('#home [data-action="history"]')
+        txt = page.inner_text('#history')
+        assert 'The learned model is active.' in txt, 'model should be active'
+        assert 'Sensitivity' in txt and 'Specificity' in txt, 'accuracy missing'
+        results['history_eval'] = [l for l in txt.splitlines() if 'Sensitivity' in l or 'Specificity' in l]
+        page.click('#history details summary')
+        shot(page, '05-history')
+
+        # label an existing scan through the modal
+        page.locator('#history [data-action="hist-label"]').nth(1).click()
+        page.check('#modal input[name="lab-status"][value="leprosy"]')
+        page.select_option('#modal select[name="sign-lagophthalmos"]', 'yes')
+        page.click('#modal [data-action="save-label"]')
+        page.wait_for_selector('#modal', state='hidden')
+
+        # exports
+        with page.expect_download() as d:
+            page.click('[data-action="export-csv"]')
+        csv = open(d.value.path(), encoding='utf-8').read()
+        assert csv.startswith('id,createdAt,code') and csv.count('\n') >= 29, 'csv export'
+        with page.expect_download() as d:
+            page.click('[data-action="export-model"]')
+        mdl = json.load(open(d.value.path(), encoding='utf-8'))
+        assert mdl['format'] == 'sparshscan-model' and mdl['trainedOn']['labelled'] >= 25
+        assert 'records' not in mdl, 'model must not contain patient records'
+        results['model_trainedOn'] = mdl['trainedOn']
+
+        # Hindi
+        page.click('#hdr-lang')
+        page.click('#history [data-action="home"]')
+        assert 'जाँच शुरू करें' in page.inner_text('#home'), 'Hindi home missing'
+        shot(page, '06-home-hindi')
+        browser.close()
+    httpd.shutdown()
+
+    print(json.dumps(results, indent=1, ensure_ascii=False))
+    bad = [e for e in errors if 'favicon' not in e and 'INFO:' not in e]
+    if bad:
+        print('\nBROWSER ERRORS:\n' + '\n'.join(bad))
+        sys.exit(1)
+    print('\nE2E OK')
+
+
+if __name__ == '__main__':
+    main()
