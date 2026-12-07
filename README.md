@@ -17,6 +17,10 @@
 
 **Early warning screening for leprosy from the face, eyes and a few simple questions, using just a phone camera.**
 
+<p align="center"><a href="https://soumyadeeeepp.github.io/sparshscan/"><img src="https://img.shields.io/badge/Open%20the%20live%20website-0F766E?style=for-the-badge" alt="Open the live website"></a></p>
+
+**Live website:** https://soumyadeeeepp.github.io/sparshscan/ (open it on a phone, allow the camera, and follow the voice instructions in English or Hindi).
+
 > ⚠️ SparshScan is a personal project and a screening aid. It is **not a diagnosis** and has not been clinically validated. Every positive result must be confirmed by a doctor.
 
 Existing leprosy AI tools look only at **skin patches**. SparshScan also checks the **face and eyes**, where leprosy damages nerves and can lead to blindness. Clinicians already look for these signs, yet they are easy to miss in the field:
@@ -58,6 +62,17 @@ It then asks guided questions built around the **WHO cardinal signs**, including
 
 All faces in the screenshots are synthetic, rendered from MediaPipe's canonical 3D face model. They are not real people.
 
+## How to test someone
+
+1. Open the live website on a phone and tap **Start screening**. Read the consent to the person and enter a code such as **P01**. Never type a name.
+2. Hold the phone at arm's length at eye level, with the person facing a window or a light. The guided scan asks them to keep their eyes open, close them gently, squeeze them shut, raise their eyebrows and smile. If the camera cannot open, use **5 photos** instead.
+3. Answer the questions together, including the cotton touch test on any skin patch.
+4. The result is **Low**, **Medium** or **High**, with a next step, an owner and a deadline.
+5. When a doctor confirms the result, open **History → Add confirmed result**. The app learns only from confirmed results.
+6. After the session, **History → Export data** saves a backup on your phone. Keep that file private and never add it to this repo.
+
+Everything runs in the browser on the phone: there is no server and no account. Photos and video are never saved or sent; a saved scan holds only numbers and the code you typed, on that phone only.
+
 ## Screenshots
 
 Run `python tests/e2e_browser.py --shots` to save phone-size screenshots of every screen to `docs/screenshots/`.
@@ -94,10 +109,8 @@ python3 -m http.server 8000
 ```
 (The camera only works on `http://localhost` or `https://`. Opening `index.html` as a file will not work.)
 
-**On phones: GitHub Pages (free HTTPS)**
-1. Push this repo to GitHub.
-2. Go to Settings → Pages → Source: *Deploy from a branch* → `main` / `/ (root)`.
-3. Open `https://<your-username>.github.io/<repo-name>/` on any phone.
+**On phones**
+Open https://soumyadeeeepp.github.io/sparshscan/. It is served by GitHub Pages from this repo (Settings → Pages → *Deploy from a branch* → `main` / `/ (root)`), so every change pushed to `main` goes live in a minute or two.
 
 ## Testing with real people
 
