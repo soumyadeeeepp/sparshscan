@@ -422,7 +422,7 @@ export function labCases(pre, env = {}) {
     {
       id: 'far',
       run: () => {
-        const small = P0.map((p) => ({ x: W / 2 + (p.x - W / 2) * 0.3, y: Hh / 2 + (p.y - Hh / 2) * 0.3 }));
+        const small = P0.map((p) => ({ x: W / 2 + (p.x - W / 2) * 0.25, y: Hh / 2 + (p.y - Hh / 2) * 0.25 }));
         const a = (20 * Math.PI) / 180;
         const tilt = P0.map((p) => ({
           x: W / 2 + (p.x - W / 2) * Math.cos(a) - (p.y - Hh / 2) * Math.sin(a),

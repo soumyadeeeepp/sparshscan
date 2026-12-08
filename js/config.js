@@ -25,8 +25,8 @@ export const MEDIAPIPE = {
 // dim or uneven light, and on darker skin. Real phone and laptop tests showed
 // that blocking whole frames for light made the scan ask to retry again and again.
 export const QUALITY = {
-  minIodFrac: 0.09,   // eye-to-eye distance must be >= 9% of frame width (not too far)
-  maxIodFrac: 0.65,   // ... and <= 65% (not too close)
+  minIodFrac: 0.12,   // eye-to-eye distance must be >= 12% of the shorter frame side (not too far)
+  maxIodFrac: 0.85,   // ... and <= 85% (not too close)
   maxRollDeg: 15,     // head tilt (movements are measured in a face-aligned frame)
   maxYaw: 0.15,       // head turned left/right
   hardMinLum: 22,     // below this the face model itself becomes unreliable

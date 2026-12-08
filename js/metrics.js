@@ -280,7 +280,9 @@ export function analysisROI(P, W, H) {
 // ---------- frame quality ----------
 export function frameQuality(P, W, H, skin, Q) {
   const issues = [];
-  const iodFrac = iod(P) / W;
+  // relative to the shorter side, so portrait (phone) and landscape (laptop)
+  // video give the same 'too far / too close' advice
+  const iodFrac = iod(P) / Math.min(W, H || W);
   if (iodFrac < Q.minIodFrac) issues.push('tooFar');
   if (iodFrac > Q.maxIodFrac) issues.push('tooClose');
   const pose = headPose(P);

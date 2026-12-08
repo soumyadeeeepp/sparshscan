@@ -267,30 +267,32 @@ function readConsent() {
 // ---------------------------------------------------------------- scan
 function renderScan() {
   const mirror = (session ? session.facing : settings.facing || 'user') === 'user';
+  // Preview first, with the position hint and the instruction ON the video, and
+  // the buttons right below it, so everything fits on one phone screen.
   $('#scan').innerHTML = `
-    <h2>${t('scan_title')}</h2>
-    <p class="muted small">${t('scan_intro')}</p>
+    <h2 class="scan-title">${t('scan_title')}</h2>
     <div class="camera-wrap ${mirror ? 'mirror' : ''}" id="camwrap">
-      <video id="video" playsinline muted></video>
+      <video id="video" playsinline muted autoplay></video>
       <canvas id="overlay"></canvas>
       <div class="guide" aria-hidden="true"></div>
+      <div id="quality" class="quality" aria-live="polite"></div>
+      <div id="instruction" class="instruction" hidden></div>
       <div id="countdown" class="countdown" hidden></div>
     </div>
-    <div id="quality" class="quality"></div>
-    <div id="instruction" class="instruction" hidden></div>
-    <div id="scan-status" class="status">${t('loading_model')}</div>
     <div id="progress" class="progress">${STEPS.map(() => '<span class="dot"></span>').join('')}</div>
+    <div id="scan-status" class="status">${t('loading_model')}</div>
     <div id="scan-ask" class="ask" hidden></div>
+    <div class="row">
+      <button class="btn primary" data-action="scan-start" id="btn-scan" disabled>${t('btn_start_scan')}</button>
+      <button class="btn" data-action="scan-skip" id="btn-skip">${t('btn_skip_scan')}</button>
+    </div>
+    <p class="muted small">${t('scan_intro')}</p>
     <label class="camera-select">
       <select id="facing">
         <option value="user">${t('camera_front')}</option>
         <option value="environment">${t('camera_back')}</option>
       </select>
     </label>
-    <div class="row">
-      <button class="btn primary" data-action="scan-start" id="btn-scan" disabled>${t('btn_start_scan')}</button>
-      <button class="btn" data-action="scan-skip" id="btn-skip">${t('btn_skip_scan')}</button>
-    </div>
     <button class="btn small ghost" data-action="photo-mode">${t('btn_photo_mode')}</button>`;
   $('#facing').value = mirror ? 'user' : 'environment';
 }
@@ -352,6 +354,8 @@ function renderProgress(i) {
 async function runScan() {
   if (!session) return;
   voice.unlockAudio();
+  const wrap = $('#camwrap');
+  if (wrap && wrap.getBoundingClientRect().top < 0) wrap.scrollIntoView({ block: 'start', behavior: 'smooth' });
   const btn = $('#btn-scan');
   btn.textContent = t('btn_stop');
   btn.dataset.action = 'scan-stop';

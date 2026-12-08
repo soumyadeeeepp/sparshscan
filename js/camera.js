@@ -63,10 +63,18 @@ export function loadLandmarker(mode = 'VIDEO') {
 
 export async function startCamera(video, facing = 'user') {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('no-camera-api');
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } },
-    audio: false,
-  });
+  // 640x480 is plenty for the face model and keeps phones fast. Phones held
+  // upright get a portrait stream; laptops a landscape one. If a camera cannot
+  // meet these wishes, fall back to whatever it offers.
+  const portrait = typeof window !== 'undefined' && window.innerHeight > window.innerWidth;
+  const ideal = portrait ? { width: { ideal: 480 }, height: { ideal: 640 } } : { width: { ideal: 640 }, height: { ideal: 480 } };
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, ...ideal, frameRate: { ideal: 30 } }, audio: false });
+  } catch (e) {
+    if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw e;
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false });
+  }
   video.srcObject = stream;
   video.muted = true;
   video.setAttribute('playsinline', '');
